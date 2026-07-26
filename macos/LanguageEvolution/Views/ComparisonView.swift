@@ -31,19 +31,19 @@ struct ComparisonView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                languagePicker("Left", selection: $store.comparisonLeft)
+                languagePicker("左", selection: $store.comparisonLeft)
                 Spacer()
-                Text("Generation \(store.generation)")
+                Text("第\(store.generation)世代")
                     .foregroundStyle(.secondary)
                 Spacer()
-                languagePicker("Right", selection: $store.comparisonRight)
+                languagePicker("右", selection: $store.comparisonRight)
             }
             .padding()
 
             Table(rows) {
                 // No sortOrder on this table, so columns must be
                 // content-only (value: columns require a sortable table).
-                TableColumn("Meaning") { Text($0.gloss) }
+                TableColumn("意味") { Text($0.gloss) }
                 TableColumn(store.bridge.languageName(store.comparisonLeft)) {
                     Text($0.left).font(.system(.body, design: .monospaced))
                 }
@@ -83,27 +83,27 @@ struct ComparisonView: View {
                     .font(.headline)
             }
             GridRow {
-                Text("Word order").foregroundStyle(.secondary)
+                Text("語順").foregroundStyle(.secondary)
                 Text(left?.wordOrder ?? "—")
                 Text(right?.wordOrder ?? "—")
             }
             GridRow {
-                Text("Cases").foregroundStyle(.secondary)
+                Text("格").foregroundStyle(.secondary)
                 Text(left.map { "\($0.caseCount)" } ?? "—")
                 Text(right.map { "\($0.caseCount)" } ?? "—")
             }
             GridRow {
-                Text("Articles").foregroundStyle(.secondary)
+                Text("冠詞").foregroundStyle(.secondary)
                 Text(left?.articles ?? "—")
                 Text(right?.articles ?? "—")
             }
             GridRow {
-                Text("Tense").foregroundStyle(.secondary)
+                Text("時制").foregroundStyle(.secondary)
                 Text(left?.tense ?? "—")
                 Text(right?.tense ?? "—")
             }
             GridRow {
-                Text("Genders").foregroundStyle(.secondary)
+                Text("性").foregroundStyle(.secondary)
                 Text(left.map { "\($0.genders)" } ?? "—")
                 Text(right.map { "\($0.genders)" } ?? "—")
             }

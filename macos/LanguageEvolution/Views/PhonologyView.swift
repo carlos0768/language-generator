@@ -14,18 +14,18 @@ struct PhonologyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Phoneme inventory at generation \(store.generation)")
+                Text("第\(store.generation)世代の音素インベントリ")
                     .font(.title2)
 
                 if let inv = inventory {
-                    section("Consonants", symbols: inv.consonants,
+                    section("子音", symbols: inv.consonants,
                             added: Set(inv.added), removed: [])
-                    section("Vowels", symbols: inv.vowels,
+                    section("母音", symbols: inv.vowels,
                             added: Set(inv.added), removed: [])
 
                     if !inv.added.isEmpty || !inv.removed.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Latest changes").font(.headline)
+                            Text("最近の変化").font(.headline)
                             HStack(spacing: 8) {
                                 ForEach(inv.added, id: \.self) { sym in
                                     Text("+ /\(sym)/")

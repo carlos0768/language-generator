@@ -39,7 +39,7 @@ struct WordDetailView: View {
                         .padding(.leading, 90)
                     }
                     HStack(spacing: 12) {
-                        Text("gen \(step.generation)")
+                        Text("世代 \(step.generation)")
                             .foregroundStyle(.secondary)
                             .font(.system(.callout, design: .monospaced))
                             .frame(width: 78, alignment: .trailing)

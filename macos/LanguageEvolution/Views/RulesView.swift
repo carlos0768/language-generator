@@ -21,20 +21,20 @@ struct RulesView: View {
         List(rules) { model in
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(model.rule.category.capitalized)
+                    Text(L10n.ruleCategory(model.rule.category))
                         .font(.caption)
                         .padding(.vertical, 2)
                         .padding(.horizontal, 6)
                         .background(Capsule().fill(Color.accentColor.opacity(0.15)))
                     Spacer()
-                    Text("gen \(model.rule.startGen)–\(model.rule.endGen)")
+                    Text("世代 \(model.rule.startGen)–\(model.rule.endGen)")
                         .foregroundStyle(.secondary)
                         .font(.callout)
                 }
                 Text(model.rule.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(String(
-                    format: "diffusion: starts at %.0f%%, spread rate %.2f, ceiling %.0f%%",
+                    format: "拡散: 初期採用率 %.0f%%、伝播速度 %.2f、上限 %.0f%%",
                     model.rule.initialAdoption * 100,
                     model.rule.spreadRate,
                     model.rule.maxAdoption * 100))

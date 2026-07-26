@@ -17,6 +17,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) BOOL enableBranching;
 @property(nonatomic) double branchingRate;
 @property(nonatomic) uint32_t maxLanguages;
+/// Bake Japanese descriptions/explanations into the simulation (rule texts,
+/// event texts, grammar explanations, case/article/tense names).
+@property(nonatomic) BOOL japaneseDescriptions;
 @end
 
 /// One vocabulary row: the same meaning at two points in time.

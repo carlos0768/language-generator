@@ -18,6 +18,11 @@ inline constexpr RuleId kNoRule = 0xFFFFFFFF;
 inline constexpr EventId kNoEvent = 0xFFFFFFFF;
 inline constexpr LanguageId kNoLanguage = 0xFFFFFFFF;
 
+// Language of the human-readable descriptions BAKED into a simulation
+// (rule descriptions, event texts, grammar explanations). Part of the
+// configuration: results are deterministic per language setting.
+enum class DescLang : std::uint8_t { English = 0, Japanese = 1 };
+
 // A word is a sequence of phoneme ids.
 using PhonemicForm = std::vector<PhonemeId>;
 

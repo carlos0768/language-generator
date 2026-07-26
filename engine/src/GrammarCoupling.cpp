@@ -20,7 +20,20 @@ const char* wordOrderName(WordOrder w) {
   return "?";
 }
 
-const char* caseName(GCase c) {
+const char* caseName(GCase c, DescLang lang) {
+  if (lang == DescLang::Japanese) {
+    switch (c) {
+      case GCase::Nominative: return "主格";
+      case GCase::Accusative: return "対格";
+      case GCase::Genitive: return "属格";
+      case GCase::Dative: return "与格";
+      case GCase::Ablative: return "奪格";
+      case GCase::Locative: return "処格";
+      case GCase::Instrumental: return "具格";
+      case GCase::Vocative: return "呼格";
+    }
+    return "?";
+  }
   switch (c) {
     case GCase::Nominative: return "nominative";
     case GCase::Accusative: return "accusative";
@@ -34,7 +47,15 @@ const char* caseName(GCase c) {
   return "?";
 }
 
-const char* tenseSystemName(TenseSystem t) {
+const char* tenseSystemName(TenseSystem t, DescLang lang) {
+  if (lang == DescLang::Japanese) {
+    switch (t) {
+      case TenseSystem::None: return "時制標示なし";
+      case TenseSystem::PresentPast: return "現在・過去";
+      case TenseSystem::PresentPastFuture: return "現在・過去・未来";
+    }
+    return "?";
+  }
   switch (t) {
     case TenseSystem::None: return "no tense marking";
     case TenseSystem::PresentPast: return "present/past";
@@ -43,7 +64,16 @@ const char* tenseSystemName(TenseSystem t) {
   return "?";
 }
 
-const char* articleSystemName(ArticleSystem a) {
+const char* articleSystemName(ArticleSystem a, DescLang lang) {
+  if (lang == DescLang::Japanese) {
+    switch (a) {
+      case ArticleSystem::None: return "なし";
+      case ArticleSystem::DefiniteOnly: return "定冠詞のみ";
+      case ArticleSystem::IndefiniteOnly: return "不定冠詞のみ";
+      case ArticleSystem::Both: return "定冠詞+不定冠詞";
+    }
+    return "?";
+  }
   switch (a) {
     case ArticleSystem::None: return "none";
     case ArticleSystem::DefiniteOnly: return "definite only";
@@ -53,7 +83,19 @@ const char* articleSystemName(ArticleSystem a) {
   return "?";
 }
 
-const char* grammaticalizationStageName(GrammaticalizationStage s) {
+const char* grammaticalizationStageName(GrammaticalizationStage s,
+                                        DescLang lang) {
+  if (lang == DescLang::Japanese) {
+    switch (s) {
+      case GrammaticalizationStage::Lexical: return "内容語";
+      case GrammaticalizationStage::FunctionWord: return "機能語";
+      case GrammaticalizationStage::Particle: return "小辞";
+      case GrammaticalizationStage::Clitic: return "接語";
+      case GrammaticalizationStage::Affix: return "接辞";
+      case GrammaticalizationStage::Fossilized: return "化石化";
+    }
+    return "?";
+  }
   switch (s) {
     case GrammaticalizationStage::Lexical: return "lexical word";
     case GrammaticalizationStage::FunctionWord: return "function word";
@@ -65,7 +107,16 @@ const char* grammaticalizationStageName(GrammaticalizationStage s) {
   return "?";
 }
 
-const char* grammaticalizationTargetName(GrammaticalizationTarget t) {
+const char* grammaticalizationTargetName(GrammaticalizationTarget t,
+                                         DescLang lang) {
+  if (lang == DescLang::Japanese) {
+    switch (t) {
+      case GrammaticalizationTarget::DefiniteArticle: return "定冠詞";
+      case GrammaticalizationTarget::IndefiniteArticle: return "不定冠詞";
+      case GrammaticalizationTarget::FutureMarker: return "未来標識";
+    }
+    return "?";
+  }
   switch (t) {
     case GrammaticalizationTarget::DefiniteArticle: return "definite article";
     case GrammaticalizationTarget::IndefiniteArticle:

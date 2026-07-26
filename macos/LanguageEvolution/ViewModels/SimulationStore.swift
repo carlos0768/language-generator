@@ -5,13 +5,13 @@ import UniformTypeIdentifiers
 
 /// Sidebar sections (PRD 20).
 enum SidebarSection: String, CaseIterable, Identifiable {
-    case vocabulary = "Vocabulary"
-    case grammar = "Grammar"
-    case phonology = "Phonology"
-    case rules = "Rules"
-    case familyTree = "Family Tree"
-    case comparison = "Comparison"
-    case timeline = "Event Timeline"
+    case vocabulary = "語彙"
+    case grammar = "文法"
+    case phonology = "音韻"
+    case rules = "規則"
+    case familyTree = "系統樹"
+    case comparison = "比較"
+    case timeline = "イベント年表"
 
     var id: String { rawValue }
 
@@ -38,6 +38,7 @@ struct ConfigModel {
     var enableBranching: Bool = true
     var branchingRate: Double = 0.004
     var maxLanguages: Double = 3
+    var japaneseDescriptions: Bool = true
 
     func toBridge() -> LEConfig {
         let cfg = LEConfig()
@@ -49,6 +50,7 @@ struct ConfigModel {
         cfg.enableBranching = enableBranching
         cfg.branchingRate = branchingRate
         cfg.maxLanguages = UInt32(maxLanguages)
+        cfg.japaneseDescriptions = japaneseDescriptions
         return cfg
     }
 }
@@ -87,7 +89,7 @@ final class SimulationStore: ObservableObject {
 
     func runSimulation() {
         guard bridge.runDemo(config: config.toBridge()) else {
-            lastError = "Simulation failed"
+            lastError = "シミュレーションに失敗しました"
             return
         }
         finishRun()
@@ -124,7 +126,7 @@ final class SimulationStore: ObservableObject {
             if bridge.loadProject(json: json) {
                 finishRun()
             } else {
-                lastError = "Not a valid project file"
+                lastError = "有効なプロジェクトファイルではありません"
             }
         } catch {
             lastError = error.localizedDescription

@@ -28,6 +28,10 @@ struct SimulationConfig {
     return a;
   }();
 
+  // Language of generated descriptions/explanations (English default keeps
+  // CLI output and docs stable; the macOS app requests Japanese).
+  DescLang descLanguage = DescLang::English;
+
   // Execution only — MUST NOT affect results (verified by tests).
   // 0 = use hardware concurrency.
   std::uint32_t threads = 0;

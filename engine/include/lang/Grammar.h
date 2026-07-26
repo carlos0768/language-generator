@@ -69,9 +69,10 @@ struct Grammar {
   bool operator==(const Grammar&) const = default;
 };
 
-const char* wordOrderName(WordOrder w);
-const char* caseName(GCase c);
-const char* tenseSystemName(TenseSystem t);
-const char* articleSystemName(ArticleSystem a);
+const char* wordOrderName(WordOrder w);  // universal acronyms (SOV, SVO, ...)
+const char* caseName(GCase c, DescLang lang = DescLang::English);
+const char* tenseSystemName(TenseSystem t, DescLang lang = DescLang::English);
+const char* articleSystemName(ArticleSystem a,
+                              DescLang lang = DescLang::English);
 
 }  // namespace lang

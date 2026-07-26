@@ -28,12 +28,15 @@ struct EventTimelineView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Picker("Type", selection: $typeFilter) {
-                    ForEach(Self.knownTypes, id: \.self) { Text($0) }
+                Picker("種類", selection: $typeFilter) {
+                    ForEach(Self.knownTypes, id: \.self) { key in
+                        Text(key == "All" ? "すべて" : L10n.eventType(key))
+                            .tag(key)
+                    }
                 }
                 .frame(maxWidth: 280)
                 Spacer()
-                Text("\(events.count) events")
+                Text("\(events.count)件のイベント")
                     .foregroundStyle(.secondary)
             }
             .padding()
@@ -41,12 +44,12 @@ struct EventTimelineView: View {
             List(events) { model in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Text(model.event.typeName)
+                        Text(L10n.eventType(model.event.typeName))
                             .font(.caption)
                             .padding(.vertical, 2)
                             .padding(.horizontal, 6)
                             .background(Capsule().fill(color(for: model.event.typeName).opacity(0.2)))
-                        Text("gen \(model.event.generation)")
+                        Text("世代 \(model.event.generation)")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         Text(store.bridge.languageName(model.event.languageId))

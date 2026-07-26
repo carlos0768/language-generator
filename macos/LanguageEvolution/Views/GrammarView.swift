@@ -28,12 +28,12 @@ struct GrammarView: View {
         HSplitView {
             // Current state.
             VStack(alignment: .leading, spacing: 10) {
-                Text("Generation \(store.generation)")
+                Text("第\(store.generation)世代")
                     .font(.title2)
                 if let g = current {
                     grammarGrid(g)
                 } else {
-                    Text("No grammar information")
+                    Text("文法情報がありません")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -46,10 +46,10 @@ struct GrammarView: View {
             List(history) { snapshot in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Generation \(snapshot.info.generation)")
+                        Text("第\(snapshot.info.generation)世代")
                             .font(.headline)
                         Spacer()
-                        Text("\(snapshot.info.wordOrder) · \(snapshot.info.caseCount) cases · articles: \(snapshot.info.articles)")
+                        Text("\(snapshot.info.wordOrder)・格 \(snapshot.info.caseCount)・冠詞: \(snapshot.info.articles)")
                             .foregroundStyle(.secondary)
                             .font(.callout)
                     }
@@ -70,11 +70,11 @@ struct GrammarView: View {
     private func grammarGrid(_ g: LEGrammarInfo) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
             GridRow {
-                Text("Word order").foregroundStyle(.secondary)
+                Text("語順").foregroundStyle(.secondary)
                 Text(g.wordOrder).font(.system(.body, design: .monospaced))
             }
             GridRow {
-                Text("Cases").foregroundStyle(.secondary)
+                Text("格").foregroundStyle(.secondary)
                 VStack(alignment: .leading) {
                     Text("\(g.caseCount)")
                     if !g.caseNames.isEmpty {
@@ -86,15 +86,15 @@ struct GrammarView: View {
                 }
             }
             GridRow {
-                Text("Articles").foregroundStyle(.secondary)
+                Text("冠詞").foregroundStyle(.secondary)
                 Text(g.articles)
             }
             GridRow {
-                Text("Tense").foregroundStyle(.secondary)
+                Text("時制").foregroundStyle(.secondary)
                 Text(g.tense)
             }
             GridRow {
-                Text("Genders").foregroundStyle(.secondary)
+                Text("性").foregroundStyle(.secondary)
                 Text("\(g.genders)")
             }
         }

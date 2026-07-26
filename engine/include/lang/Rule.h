@@ -26,7 +26,7 @@ enum class SCCategory : std::uint8_t {
 };
 inline constexpr std::size_t kNumCategories = 12;
 
-const char* categoryName(SCCategory c);
+const char* categoryName(SCCategory c, DescLang lang = DescLang::English);
 
 // One slot of a contextual environment. Environments like V_V, _#, _[front
 // vowel], C_C are sequences of slots before/after the target segment.

@@ -87,6 +87,7 @@ SimulationConfig configFromArgs(const Args& args) {
       static_cast<std::uint32_t>(std::stoul(args.get("max-languages", "3")));
   if (args.has("threads"))
     cfg.threads = static_cast<std::uint32_t>(std::stoul(args.get("threads")));
+  if (args.get("desc-lang") == "ja") cfg.descLanguage = DescLang::Japanese;
   return cfg;
 }
 
@@ -435,7 +436,7 @@ void usage() {
       "  langevolve simulate [--source lang.json] --out project.json\n"
       "             [--seed S] [--generations N] [--branching 0|1]\n"
       "             [--max-languages N] [--sound-rate X] [--grammar-rate X]\n"
-      "             [--lex-rate X] [--threads N]\n"
+      "             [--lex-rate X] [--threads N] [--desc-lang en|ja]\n"
       "  langevolve inspect <project.json> (--word W | --grammar |\n"
       "             --phonemes [--gen G] | --tree | --timeline [--type T] |\n"
       "             --vocabulary [--from A --to B]) [--lang ID]\n"

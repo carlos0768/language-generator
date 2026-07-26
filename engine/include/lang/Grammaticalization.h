@@ -31,7 +31,9 @@ struct GrammaticalizationChain {
   bool operator==(const GrammaticalizationChain&) const = default;
 };
 
-const char* grammaticalizationStageName(GrammaticalizationStage s);
-const char* grammaticalizationTargetName(GrammaticalizationTarget t);
+const char* grammaticalizationStageName(GrammaticalizationStage s,
+                                        DescLang lang = DescLang::English);
+const char* grammaticalizationTargetName(GrammaticalizationTarget t,
+                                         DescLang lang = DescLang::English);
 
 }  // namespace lang

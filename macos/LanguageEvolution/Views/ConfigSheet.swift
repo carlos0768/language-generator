@@ -7,41 +7,43 @@ struct ConfigSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Run Simulation")
+            Text("シミュレーションを実行")
                 .font(.title2)
                 .padding()
 
             Form {
-                Section("Source") {
-                    Text("Proto-X (bundled demo language)")
+                Section("ソース言語") {
+                    Text("Proto-X(同梱デモ言語)")
                         .foregroundStyle(.secondary)
                 }
-                Section("Simulation") {
-                    TextField("Random seed", text: $store.config.seed)
+                Section("シミュレーション") {
+                    TextField("ランダムシード", text: $store.config.seed)
                     HStack {
                         Slider(value: $store.config.generations,
                                in: 50...2000, step: 50) {
-                            Text("Generations")
+                            Text("世代数")
                         }
                         Text("\(Int(store.config.generations))")
                             .frame(width: 50, alignment: .trailing)
                             .font(.system(.body, design: .monospaced))
                     }
+                    Toggle("変化の説明文を日本語で生成",
+                           isOn: $store.config.japaneseDescriptions)
                 }
-                Section("Change intensity") {
-                    rateSlider("Sound change", $store.config.soundChangeRate)
-                    rateSlider("Grammar change", $store.config.grammarChangeRate)
-                    rateSlider("Lexical replacement",
+                Section("変化の強度") {
+                    rateSlider("音変化", $store.config.soundChangeRate)
+                    rateSlider("文法変化", $store.config.grammarChangeRate)
+                    rateSlider("語彙置換",
                                $store.config.lexicalReplacementRate)
                 }
-                Section("Branching") {
-                    Toggle("Split into descendant languages",
+                Section("言語分岐") {
+                    Toggle("子孫言語に分岐させる",
                            isOn: $store.config.enableBranching)
                     if store.config.enableBranching {
                         HStack {
                             Slider(value: $store.config.maxLanguages,
                                    in: 2...10, step: 1) {
-                                Text("Max languages")
+                                Text("最大言語数")
                             }
                             Text("\(Int(store.config.maxLanguages))")
                                 .frame(width: 30, alignment: .trailing)
@@ -53,9 +55,9 @@ struct ConfigSheet: View {
 
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button("キャンセル") { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Run") {
+                Button("実行") {
                     store.runSimulation()
                     dismiss()
                 }
@@ -64,7 +66,7 @@ struct ConfigSheet: View {
             }
             .padding()
         }
-        .frame(width: 460, height: 520)
+        .frame(width: 460, height: 560)
     }
 
     private func rateSlider(_ label: String,

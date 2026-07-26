@@ -38,16 +38,16 @@ struct VocabularyView: View {
     var body: some View {
         VStack(spacing: 0) {
             Table(rows, selection: selectionBinding, sortOrder: $sortOrder) {
-                TableColumn("Meaning", value: \.gloss)
-                TableColumn("Generation 0", value: \.initial) {
+                TableColumn("意味", value: \.gloss)
+                TableColumn("第0世代", value: \.initial) {
                     Text($0.initial).font(.system(.body, design: .monospaced))
                 }
-                TableColumn("Generation \(store.generation)", value: \.current) {
+                TableColumn("第\(store.generation)世代", value: \.current) {
                     Text($0.current).font(.system(.body, design: .monospaced))
                 }
             }
             .searchable(text: $store.searchText, placement: .toolbar,
-                        prompt: "Search meaning or form")
+                        prompt: "意味・語形を検索")
 
             if let meaning = store.selectedMeaning {
                 Divider()
