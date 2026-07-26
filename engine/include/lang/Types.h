@@ -23,6 +23,19 @@ inline constexpr LanguageId kNoLanguage = 0xFFFFFFFF;
 // configuration: results are deterministic per language setting.
 enum class DescLang : std::uint8_t { English = 0, Japanese = 1 };
 
+// Well-known ids in the language-independent concept inventory (translation
+// PRD 9). Content concepts use 1..89; ids from 90 up are grammatical-marker
+// lexemes that evolve phonologically like any word: the translator realizes
+// tense/number/negation/questions with their CURRENT historical forms.
+namespace concepts {
+inline constexpr MeaningId kPastMarker = 90;
+inline constexpr MeaningId kPluralMarker = 91;
+inline constexpr MeaningId kNegationMarker = 92;
+inline constexpr MeaningId kQuestionMarker = 93;
+inline constexpr MeaningId kDefiniteArticle = 96;   // languages born with one
+inline constexpr MeaningId kIndefiniteArticle = 97;
+}  // namespace concepts
+
 // A word is a sequence of phoneme ids.
 using PhonemicForm = std::vector<PhonemeId>;
 

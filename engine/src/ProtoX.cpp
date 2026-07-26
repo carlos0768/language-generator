@@ -69,6 +69,19 @@ Language buildProtoX() {
   addWord(l, 31, "take", "kapo", WordClass::Verb, 0.71f);
   addWord(l, 32, "bird", "awis", WordClass::Noun, 0.46f, 0, 1);
   addWord(l, 33, "name", "nomen", WordClass::Noun, 0.63f, 0, 2);
+  addWord(l, 34, "man", "wiro", WordClass::Noun, 0.77f, 1, 0);
+  addWord(l, 35, "woman", "gwena", WordClass::Noun, 0.76f, 0, 1);
+  addWord(l, 36, "child", "puero", WordClass::Noun, 0.73f, 1, 0);
+  addWord(l, 37, "house", "domo", WordClass::Noun, 0.69f, 1, 2);
+  addWord(l, 38, "book", "libro", WordClass::Noun, 0.44f, 1, 2);
+  addWord(l, 39, "know", "gno", WordClass::Verb, 0.84f);
+  addWord(l, 40, "come", "gwemo", WordClass::Verb, 0.83f);
+
+  // Grammatical markers (translation PRD): evolve like ordinary words.
+  addWord(l, concepts::kPastMarker, "PAST", "ba", WordClass::Particle, 0.99f);
+  addWord(l, concepts::kPluralMarker, "PL", "es", WordClass::Particle, 0.99f);
+  addWord(l, concepts::kNegationMarker, "NEG", "ne", WordClass::Particle,
+          0.99f);
 
   // --- Grammar (PRD 2: SOV, 6 cases, no articles, 3 genders). ---
   Grammar& g = l.grammar;

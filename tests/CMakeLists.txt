@@ -8,6 +8,7 @@ add_executable(lang_tests
   test_serialization.cpp
   test_queries.cpp
   test_samples.cpp
+  test_translation.cpp
 )
 
 target_link_libraries(lang_tests PRIVATE lang_engine)

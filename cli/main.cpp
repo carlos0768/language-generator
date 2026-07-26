@@ -21,6 +21,7 @@
 #include "lang/ProtoX.h"
 #include "lang/SampleLanguages.h"
 #include "lang/Serialization.h"
+#include "lang/Translation.h"
 
 using namespace lang;
 
@@ -440,6 +441,67 @@ int cmdVerify(const Args& args) {
   return 1;
 }
 
+// --from / --to take "LANG:GEN" (or just "GEN" for the root language).
+std::optional<LanguageStateId> parseState(const std::string& text,
+                                          Generation defaultGen) {
+  if (text.empty()) return LanguageStateId{0, defaultGen};
+  LanguageStateId id;
+  std::size_t colon = text.find(':');
+  try {
+    if (colon == std::string::npos) {
+      id.language = 0;
+      id.generation = static_cast<Generation>(std::stoul(text));
+    } else {
+      id.language =
+          static_cast<LanguageId>(std::stoul(text.substr(0, colon)));
+      id.generation =
+          static_cast<Generation>(std::stoul(text.substr(colon + 1)));
+    }
+  } catch (const std::exception&) {
+    return std::nullopt;
+  }
+  return id;
+}
+
+int cmdTranslate(const Args& args) {
+  auto maybeResult = loadProject(args);
+  if (!maybeResult) return 1;
+  const SimulationResult& result = *maybeResult;
+
+  auto from = parseState(args.get("from", "0:0"), 0);
+  auto to = parseState(args.get("to"), result.config.generations);
+  if (!from || !to) {
+    std::fprintf(stderr, "error: --from/--to want LANG:GEN (e.g. 0:800)\n");
+    return 1;
+  }
+  const std::string text = args.get("text");
+  if (text.empty()) {
+    std::fprintf(stderr, "error: --text \"...\" is required\n");
+    return 1;
+  }
+
+  TranslationEngine translator(result);
+  TranslationResult tr = translator.translate(*from, *to, text);
+  if (!tr.ok) {
+    std::fprintf(stderr, "error: %s\n", tr.error.c_str());
+    return 1;
+  }
+
+  std::printf("%s\n", tr.outputIPA.c_str());
+  std::printf("\n%s\n", tr.interlinear.c_str());
+  std::printf("\nmeaning: %s\n", tr.meaningText.c_str());
+  std::printf("confidence: %.2f\n", tr.confidence);
+  for (const std::string& w : tr.warnings)
+    std::printf("  ! %s\n", w.c_str());
+  if (args.has("trace")) {
+    std::printf("\ntrace:\n");
+    for (const TranslationStep& s : tr.steps)
+      std::printf("  %-10s %s\n", s.stage.c_str(), s.detail.c_str());
+  }
+  if (args.has("json")) std::printf("\n%s\n", clauseToJson(tr.semantics).c_str());
+  return 0;
+}
+
 int cmdExportSource(const Args& args) {
   auto maybeSource = builtinSource(args.get("builtin"));
   if (!maybeSource) {
@@ -471,6 +533,8 @@ void usage() {
       "  langevolve inspect <project.json> (--word W | --grammar |\n"
       "             --phonemes [--gen G] | --tree | --timeline [--type T] |\n"
       "             --vocabulary [--from A --to B]) [--lang ID]\n"
+      "  langevolve translate <project.json> --from LANG:GEN --to LANG:GEN\n"
+      "             --text \"...\" [--trace] [--json]\n"
       "  langevolve verify <project.json> --determinism\n"
       "  langevolve export-source [--builtin NAME] [--out proto_x.json]\n");
 }
@@ -488,6 +552,7 @@ int main(int argc, char** argv) {
     if (cmd == "demo") return cmdDemo(args);
     if (cmd == "simulate") return cmdSimulate(args);
     if (cmd == "inspect") return cmdInspect(args);
+    if (cmd == "translate") return cmdTranslate(args);
     if (cmd == "verify") return cmdVerify(args);
     if (cmd == "export-source") return cmdExportSource(args);
   } catch (const std::exception& e) {

@@ -8,6 +8,7 @@ add_library(lang_engine STATIC
   src/Serialization.cpp
   src/ProtoX.cpp
   src/SampleLanguages.cpp
+  src/Translation.cpp
 )
 
 target_include_directories(lang_engine
