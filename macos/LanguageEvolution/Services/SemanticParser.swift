@@ -85,9 +85,13 @@ struct SemanticParser {
                     "enum": verbIds,
                     "description": "Concept id of the event or state.",
                 ],
+                // NOTE: the structured-output validator supports only a
+                // subset of JSON Schema — array/number constraints like
+                // maxItems/minimum/maximum are rejected with HTTP 400, so
+                // limits live in the prompt and are clamped client-side.
                 "arguments": [
                     "type": "array",
-                    "maxItems": 4,
+                    "description": "The clause's arguments, at most one per role.",
                     "items": [
                         "type": "object",
                         "additionalProperties": false,

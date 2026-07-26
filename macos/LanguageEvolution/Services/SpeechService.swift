@@ -225,11 +225,14 @@ struct PronunciationPlanner {
             "type": "object",
             "additionalProperties": false,
             "required": ["voiceLanguage", "words", "rate", "pitch", "notes"],
+            // Numeric bounds are unsupported by the structured-output
+            // validator; the ranges are stated in the prompt and clamped
+            // when the utterance is built.
             "properties": [
                 "voiceLanguage": ["type": "string"],
                 "words": ["type": "array", "items": ["type": "string"]],
-                "rate": ["type": "number", "minimum": 0, "maximum": 1],
-                "pitch": ["type": "number", "minimum": 0.5, "maximum": 2],
+                "rate": ["type": "number", "description": "0.0-1.0"],
+                "pitch": ["type": "number", "description": "0.5-2.0"],
                 "notes": ["type": "string"],
             ],
         ]
