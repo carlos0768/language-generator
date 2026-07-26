@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Complete derivation history of one word (PRD 22): every intermediate form

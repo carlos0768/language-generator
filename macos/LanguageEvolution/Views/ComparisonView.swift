@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Side-by-side comparison of two languages (PRD 27): vocabulary and grammar
@@ -40,7 +41,9 @@ struct ComparisonView: View {
             .padding()
 
             Table(rows) {
-                TableColumn("Meaning", value: \.gloss)
+                // No sortOrder on this table, so columns must be
+                // content-only (value: columns require a sortable table).
+                TableColumn("Meaning") { Text($0.gloss) }
                 TableColumn(store.bridge.languageName(store.comparisonLeft)) {
                     Text($0.left).font(.system(.body, design: .monospaced))
                 }

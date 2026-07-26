@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Phoneme inventory at the scrubber position (PRD 24), with the most recent

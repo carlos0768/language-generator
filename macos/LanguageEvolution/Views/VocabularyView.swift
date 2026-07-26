@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Vocabulary evolution table (PRD 21): each meaning shown at generation 0

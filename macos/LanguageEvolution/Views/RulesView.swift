@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Sound-change rules active in the selected language's history, with their
