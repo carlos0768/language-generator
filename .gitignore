@@ -7,6 +7,7 @@ cmake-build-*/
 .build/
 .swiftpm/
 Package.resolved
+build-app/
 
 # Xcode
 DerivedData/

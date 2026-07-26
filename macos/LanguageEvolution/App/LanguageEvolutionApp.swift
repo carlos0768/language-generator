@@ -4,10 +4,21 @@ import SwiftUI
 /// Running as a bare SwiftPM executable (no .app bundle / Info.plist), the
 /// process is not treated as a regular foreground application, so SwiftUI
 /// windows never appear. Promote it explicitly and bring it to the front.
+/// (For a proper bundle, use scripts/make_app.sh instead.)
 final class AppActivator: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
+        // When unbundled, SwiftUI may create the window a beat after launch;
+        // re-activate once the run loop settles so it reliably comes forward.
+        DispatchQueue.main.async {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.windows.first?.makeKeyAndOrderFront(nil)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(
