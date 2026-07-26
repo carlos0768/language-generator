@@ -1,0 +1,611 @@
+{
+  "birthGen": 0,
+  "chains": [
+    {
+      "lastAdvancedGen": 0,
+      "source": 5,
+      "stage": 0,
+      "target": 0
+    },
+    {
+      "lastAdvancedGen": 0,
+      "source": 6,
+      "stage": 0,
+      "target": 1
+    },
+    {
+      "lastAdvancedGen": 0,
+      "source": 7,
+      "stage": 0,
+      "target": 2
+    }
+  ],
+  "grammar": {
+    "articleSystem": 0,
+    "caseSystem": {
+      "cases": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "paradigms": [
+        {
+          "declensionClass": 0,
+          "endings": [
+            [
+              52
+            ],
+            [
+              65
+            ],
+            [
+              32779,
+              52
+            ],
+            [
+              32779,
+              32777
+            ],
+            [
+              32779,
+              276
+            ],
+            [
+              32777
+            ],
+            [],
+            []
+          ]
+        },
+        {
+          "declensionClass": 1,
+          "endings": [
+            [
+              32827,
+              52
+            ],
+            [
+              32827,
+              65
+            ],
+            [
+              32827,
+              52,
+              134,
+              32827
+            ],
+            [
+              32827,
+              32777
+            ],
+            [
+              32827,
+              276
+            ],
+            [
+              32827,
+              32777
+            ],
+            [],
+            []
+          ]
+        }
+      ]
+    },
+    "grammaticalGenders": 3,
+    "objectAgreement": false,
+    "subjectAgreement": true,
+    "tenseSystem": 1,
+    "wordOrder": 0
+  },
+  "id": 0,
+  "lexicon": [
+    {
+      "declensionClass": 0,
+      "display": "pater",
+      "form": [
+        17,
+        32783,
+        20,
+        32779,
+        84
+      ],
+      "frequency": 0.8199999928474426,
+      "gender": 0,
+      "gloss": "father",
+      "meaning": 1,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "watar",
+      "form": [
+        391,
+        32783,
+        20,
+        32783,
+        84
+      ],
+      "frequency": 0.8500000238418579,
+      "gender": 2,
+      "gloss": "water",
+      "meaning": 2,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "newa",
+      "form": [
+        68,
+        32779,
+        391,
+        32783
+      ],
+      "frequency": 0.699999988079071,
+      "gender": 0,
+      "gloss": "new",
+      "meaning": 3,
+      "wordClass": 2
+    },
+    {
+      "declensionClass": 0,
+      "display": "kenti",
+      "form": [
+        23,
+        32779,
+        68,
+        20,
+        32777
+      ],
+      "frequency": 0.44999998807907104,
+      "gender": 0,
+      "gloss": "hundred",
+      "meaning": 4,
+      "wordClass": 7
+    },
+    {
+      "declensionClass": 0,
+      "display": "to",
+      "form": [
+        20,
+        32827
+      ],
+      "frequency": 0.949999988079071,
+      "gender": 0,
+      "gloss": "that",
+      "meaning": 5,
+      "wordClass": 5
+    },
+    {
+      "declensionClass": 1,
+      "display": "unos",
+      "form": [
+        32825,
+        68,
+        32827,
+        52
+      ],
+      "frequency": 0.8999999761581421,
+      "gender": 0,
+      "gloss": "one",
+      "meaning": 6,
+      "wordClass": 7
+    },
+    {
+      "declensionClass": 0,
+      "display": "gami",
+      "form": [
+        279,
+        32783,
+        65,
+        32777
+      ],
+      "frequency": 0.9200000166893005,
+      "gender": 0,
+      "gloss": "go",
+      "meaning": 7,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "mater",
+      "form": [
+        65,
+        32783,
+        20,
+        32779,
+        84
+      ],
+      "frequency": 0.800000011920929,
+      "gender": 1,
+      "gloss": "mother",
+      "meaning": 8,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "fogo",
+      "form": [
+        50,
+        32827,
+        279,
+        32827
+      ],
+      "frequency": 0.6499999761581421,
+      "gender": 2,
+      "gloss": "fire",
+      "meaning": 9,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "sawel",
+      "form": [
+        52,
+        32783,
+        391,
+        32779,
+        116
+      ],
+      "frequency": 0.6000000238418579,
+      "gender": 1,
+      "gloss": "sun",
+      "meaning": 10,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "menos",
+      "form": [
+        65,
+        32779,
+        68,
+        32827,
+        52
+      ],
+      "frequency": 0.5,
+      "gender": 1,
+      "gloss": "moon",
+      "meaning": 11,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "nokti",
+      "form": [
+        68,
+        32827,
+        23,
+        20,
+        32777
+      ],
+      "frequency": 0.6600000262260437,
+      "gender": 1,
+      "gloss": "night",
+      "meaning": 12,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "kuno",
+      "form": [
+        23,
+        32825,
+        68,
+        32827
+      ],
+      "frequency": 0.550000011920929,
+      "gender": 0,
+      "gloss": "dog",
+      "meaning": 13,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "piski",
+      "form": [
+        17,
+        32777,
+        52,
+        23,
+        32777
+      ],
+      "frequency": 0.47999998927116394,
+      "gender": 0,
+      "gloss": "fish",
+      "meaning": 14,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "okulo",
+      "form": [
+        32827,
+        23,
+        32825,
+        116,
+        32827
+      ],
+      "frequency": 0.7200000286102295,
+      "gender": 2,
+      "gloss": "eye",
+      "meaning": 15,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "awso",
+      "form": [
+        32783,
+        391,
+        52,
+        32827
+      ],
+      "frequency": 0.5199999809265137,
+      "gender": 2,
+      "gloss": "ear",
+      "meaning": 16,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "dento",
+      "form": [
+        276,
+        32779,
+        68,
+        20,
+        32827
+      ],
+      "frequency": 0.5799999833106995,
+      "gender": 0,
+      "gloss": "tooth",
+      "meaning": 17,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "kruwo",
+      "form": [
+        23,
+        84,
+        32825,
+        391,
+        32827
+      ],
+      "frequency": 0.6200000047683716,
+      "gender": 2,
+      "gloss": "blood",
+      "meaning": 18,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 1,
+      "display": "dorwo",
+      "form": [
+        276,
+        32827,
+        84,
+        391,
+        32827
+      ],
+      "frequency": 0.5699999928474426,
+      "gender": 0,
+      "gloss": "tree",
+      "meaning": 19,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "petra",
+      "form": [
+        17,
+        32779,
+        20,
+        84,
+        32783
+      ],
+      "frequency": 0.5600000023841858,
+      "gender": 1,
+      "gloss": "stone",
+      "meaning": 20,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "mega",
+      "form": [
+        65,
+        32779,
+        279,
+        32783
+      ],
+      "frequency": 0.75,
+      "gender": 0,
+      "gloss": "big",
+      "meaning": 21,
+      "wordClass": 2
+    },
+    {
+      "declensionClass": 0,
+      "display": "minu",
+      "form": [
+        65,
+        32777,
+        68,
+        32825
+      ],
+      "frequency": 0.6800000071525574,
+      "gender": 0,
+      "gloss": "small",
+      "meaning": 22,
+      "wordClass": 2
+    },
+    {
+      "declensionClass": 0,
+      "display": "edo",
+      "form": [
+        32779,
+        276,
+        32827
+      ],
+      "frequency": 0.8799999952316284,
+      "gender": 0,
+      "gloss": "eat",
+      "meaning": 23,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "bibo",
+      "form": [
+        273,
+        32777,
+        273,
+        32827
+      ],
+      "frequency": 0.7799999713897705,
+      "gender": 0,
+      "gloss": "drink",
+      "meaning": 24,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "wido",
+      "form": [
+        391,
+        32777,
+        276,
+        32827
+      ],
+      "frequency": 0.8600000143051147,
+      "gender": 0,
+      "gloss": "see",
+      "meaning": 25,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "swepo",
+      "form": [
+        52,
+        391,
+        32779,
+        17,
+        32827
+      ],
+      "frequency": 0.6399999856948853,
+      "gender": 0,
+      "gloss": "sleep",
+      "meaning": 26,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "ego",
+      "form": [
+        32779,
+        279,
+        32827
+      ],
+      "frequency": 0.9700000286102295,
+      "gender": 0,
+      "gloss": "I",
+      "meaning": 27,
+      "wordClass": 4
+    },
+    {
+      "declensionClass": 0,
+      "display": "tu",
+      "form": [
+        20,
+        32825
+      ],
+      "frequency": 0.9599999785423279,
+      "gender": 0,
+      "gloss": "you",
+      "meaning": 28,
+      "wordClass": 4
+    },
+    {
+      "declensionClass": 0,
+      "display": "nos",
+      "form": [
+        68,
+        32827,
+        52
+      ],
+      "frequency": 0.8899999856948853,
+      "gender": 0,
+      "gloss": "we",
+      "meaning": 29,
+      "wordClass": 4
+    },
+    {
+      "declensionClass": 0,
+      "display": "dono",
+      "form": [
+        276,
+        32827,
+        68,
+        32827
+      ],
+      "frequency": 0.7400000095367432,
+      "gender": 0,
+      "gloss": "give",
+      "meaning": 30,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "kapo",
+      "form": [
+        23,
+        32783,
+        17,
+        32827
+      ],
+      "frequency": 0.7099999785423279,
+      "gender": 0,
+      "gloss": "take",
+      "meaning": 31,
+      "wordClass": 1
+    },
+    {
+      "declensionClass": 0,
+      "display": "awis",
+      "form": [
+        32783,
+        391,
+        32777,
+        52
+      ],
+      "frequency": 0.46000000834465027,
+      "gender": 1,
+      "gloss": "bird",
+      "meaning": 32,
+      "wordClass": 0
+    },
+    {
+      "declensionClass": 0,
+      "display": "nomen",
+      "form": [
+        68,
+        32827,
+        65,
+        32779,
+        68
+      ],
+      "frequency": 0.6299999952316284,
+      "gender": 2,
+      "gloss": "name",
+      "meaning": 33,
+      "wordClass": 0
+    }
+  ],
+  "name": "Proto-X"
+}
