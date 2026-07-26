@@ -97,6 +97,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Runs a simulation of the bundled Proto-X demo language.
 - (BOOL)runDemoWithConfig:(LEConfig *)config NS_SWIFT_NAME(runDemo(config:));
 
+/// Runs a simulation of one of the bundled source languages:
+/// 0 = Proto-X, 1 = Japanese, 2 = English.
+- (BOOL)runBuiltinSource:(uint32_t)source
+                  config:(LEConfig *)config
+    NS_SWIFT_NAME(runBuiltin(_:config:));
+
 /// Runs a simulation of a language loaded from engine JSON.
 - (BOOL)runWithSourceJSON:(NSString *)json
                    config:(LEConfig *)config NS_SWIFT_NAME(run(sourceJSON:config:));

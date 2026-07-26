@@ -65,8 +65,10 @@ std::vector<PlanNode> planTree(const SimulationConfig& cfg,
     return nodes;
 
   Rng rng(Rng::mix(cfg.seed, 0x7EE501AB));
+  const bool ja = cfg.descLanguage == DescLang::Japanese;
   static constexpr const char* kDirections[] = {"Northern", "Southern",
                                                 "Eastern", "Western"};
+  static constexpr const char* kDirectionsJa[] = {"北", "南", "東", "西"};
   const std::string base = baseName(rootName);
   // Do not split so late that descendants have no time to diverge.
   const Generation latestSplit =
@@ -80,10 +82,11 @@ std::vector<PlanNode> planTree(const SimulationConfig& cfg,
       child.birthGen = g;
       child.endGen = cfg.generations;
       if (!nodes[id].parent.has_value()) {
-        // First-level splits get directional names (PRD 15 example).
-        child.name =
-            std::string(kDirections[nodes[id].children.size() % 4]) + "-" +
-            base;
+        // First-level splits get directional names (PRD 15 example);
+        // Japanese mode composes them natively (北日本語, 南英語, ...).
+        std::size_t dir = nodes[id].children.size() % 4;
+        child.name = ja ? std::string(kDirectionsJa[dir]) + base
+                        : std::string(kDirections[dir]) + "-" + base;
       } else {
         child.name = synthesizeName(rng);
       }

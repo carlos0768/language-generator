@@ -28,8 +28,26 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Bundled source languages selectable in the config sheet.
+enum SourceLanguage: UInt32, CaseIterable, Identifiable {
+    case protoX = 0
+    case japanese = 1
+    case english = 2
+
+    var id: UInt32 { rawValue }
+
+    var label: String {
+        switch self {
+        case .protoX: return "Proto-X(印欧語風デモ)"
+        case .japanese: return "日本語"
+        case .english: return "英語"
+        }
+    }
+}
+
 /// Editable simulation parameters bound to the config sheet.
 struct ConfigModel {
+    var sourceLanguage: SourceLanguage = .japanese
     var seed: String = "483294"
     var generations: Double = 800
     var soundChangeRate: Double = 1.0
@@ -88,7 +106,8 @@ final class SimulationStore: ObservableObject {
     }
 
     func runSimulation() {
-        guard bridge.runDemo(config: config.toBridge()) else {
+        guard bridge.runBuiltin(config.sourceLanguage.rawValue,
+                                config: config.toBridge()) else {
             lastError = "シミュレーションに失敗しました"
             return
         }

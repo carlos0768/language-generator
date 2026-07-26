@@ -19,6 +19,7 @@
 #include "lang/GrammarCoupling.h"
 #include "lang/Phonemes.h"
 #include "lang/ProtoX.h"
+#include "lang/SampleLanguages.h"
 #include "lang/Serialization.h"
 
 using namespace lang;
@@ -89,6 +90,14 @@ SimulationConfig configFromArgs(const Args& args) {
     cfg.threads = static_cast<std::uint32_t>(std::stoul(args.get("threads")));
   if (args.get("desc-lang") == "ja") cfg.descLanguage = DescLang::Japanese;
   return cfg;
+}
+
+// Selects one of the bundled source languages (PRD sample data).
+std::optional<Language> builtinSource(const std::string& name) {
+  if (name.empty() || name == "proto-x") return buildProtoX();
+  if (name == "japanese" || name == "ja") return buildJapanese();
+  if (name == "english" || name == "en") return buildEnglish();
+  return std::nullopt;
 }
 
 std::optional<MeaningId> meaningByGloss(const SimulationResult& result,
@@ -248,7 +257,13 @@ void printTimeline(const SimulationResult& result, LanguageId lang,
 // ---------------------------------------------------------------------------
 
 int cmdDemo(const Args& args) {
-  Language source = buildProtoX();
+  auto maybeSource = builtinSource(args.get("builtin"));
+  if (!maybeSource) {
+    std::fprintf(stderr, "error: unknown builtin '%s' (proto-x|japanese|english)\n",
+                 args.get("builtin").c_str());
+    return 1;
+  }
+  Language source = *maybeSource;
   SimulationConfig cfg = configFromArgs(args);
 
   std::printf("Language Evolution Simulator — demo\n");
@@ -271,9 +286,10 @@ int cmdDemo(const Args& args) {
   printVocabularyTable(result, leaf, 0, cfg.generations);
   std::printf("\n");
 
-  for (const char* gloss : {"father", "hundred", "water"}) {
-    if (auto m = meaningByGloss(result, gloss)) {
-      printDerivation(result, leaf, *m);
+  // Meaning ids 1, 4, 2 = father/hundred/water across all builtin sources.
+  for (MeaningId m : {MeaningId{1}, MeaningId{4}, MeaningId{2}}) {
+    if (result.source.lexicon.find(m)) {
+      printDerivation(result, leaf, m);
       std::printf("\n");
     }
   }
@@ -311,7 +327,14 @@ int cmdSimulate(const Args& args) {
     }
     source = *lang;
   } else {
-    source = buildProtoX();
+    auto maybeSource = builtinSource(args.get("builtin"));
+    if (!maybeSource) {
+      std::fprintf(stderr,
+                   "error: unknown builtin '%s' (proto-x|japanese|english)\n",
+                   args.get("builtin").c_str());
+      return 1;
+    }
+    source = *maybeSource;
   }
 
   SimulationConfig cfg = configFromArgs(args);
@@ -418,7 +441,13 @@ int cmdVerify(const Args& args) {
 }
 
 int cmdExportSource(const Args& args) {
-  Language source = buildProtoX();
+  auto maybeSource = builtinSource(args.get("builtin"));
+  if (!maybeSource) {
+    std::fprintf(stderr, "error: unknown builtin '%s' (proto-x|japanese|english)\n",
+                 args.get("builtin").c_str());
+    return 1;
+  }
+  Language source = *maybeSource;
   std::string out = args.get("out", "proto_x.json");
   if (!writeFile(out, languageToJson(source))) {
     std::fprintf(stderr, "error: cannot write %s\n", out.c_str());
@@ -432,8 +461,10 @@ void usage() {
   std::printf(
       "langevolve — language evolution simulator\n\n"
       "usage:\n"
-      "  langevolve demo [--seed S] [--generations N] [--lang ID]\n"
-      "  langevolve simulate [--source lang.json] --out project.json\n"
+      "  langevolve demo [--builtin proto-x|japanese|english] [--seed S]\n"
+      "             [--generations N] [--desc-lang en|ja] [--lang ID]\n"
+      "  langevolve simulate [--source lang.json | --builtin NAME]\n"
+      "             --out project.json\n"
       "             [--seed S] [--generations N] [--branching 0|1]\n"
       "             [--max-languages N] [--sound-rate X] [--grammar-rate X]\n"
       "             [--lex-rate X] [--threads N] [--desc-lang en|ja]\n"
@@ -441,7 +472,7 @@ void usage() {
       "             --phonemes [--gen G] | --tree | --timeline [--type T] |\n"
       "             --vocabulary [--from A --to B]) [--lang ID]\n"
       "  langevolve verify <project.json> --determinism\n"
-      "  langevolve export-source [--out proto_x.json]\n");
+      "  langevolve export-source [--builtin NAME] [--out proto_x.json]\n");
 }
 
 }  // namespace

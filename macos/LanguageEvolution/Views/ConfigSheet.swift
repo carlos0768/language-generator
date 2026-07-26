@@ -13,8 +13,11 @@ struct ConfigSheet: View {
 
             Form {
                 Section("ソース言語") {
-                    Text("Proto-X(同梱デモ言語)")
-                        .foregroundStyle(.secondary)
+                    Picker("進化させる言語", selection: $store.config.sourceLanguage) {
+                        ForEach(SourceLanguage.allCases) { source in
+                            Text(source.label).tag(source)
+                        }
+                    }
                 }
                 Section("シミュレーション") {
                     TextField("ランダムシード", text: $store.config.seed)

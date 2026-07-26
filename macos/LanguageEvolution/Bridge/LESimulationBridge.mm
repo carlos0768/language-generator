@@ -8,6 +8,7 @@
 #include "lang/GrammarCoupling.h"
 #include "lang/Phonemes.h"
 #include "lang/ProtoX.h"
+#include "lang/SampleLanguages.h"
 #include "lang/Serialization.h"
 
 using namespace lang;
@@ -93,10 +94,19 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
 }
 
 - (BOOL)runDemoWithConfig:(LEConfig *)config {
-  Language source = buildProtoX();
+  return [self runBuiltinSource:0 config:config];
+}
+
+- (BOOL)runBuiltinSource:(uint32_t)source config:(LEConfig *)config {
+  Language lang;
+  switch (source) {
+    case 1: lang = buildJapanese(); break;
+    case 2: lang = buildEnglish(); break;
+    default: lang = buildProtoX(); break;
+  }
   EvolutionEngine engine;
   _result = std::make_unique<SimulationResult>(
-      engine.simulate(source, toCpp(config)));
+      engine.simulate(lang, toCpp(config)));
   return YES;
 }
 

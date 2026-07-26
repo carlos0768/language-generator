@@ -66,7 +66,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
             Text("まだシミュレーションがありません")
                 .font(.title2)
-            Text("同梱のProto-Xデモ言語を進化させてみましょう。")
+            Text("日本語・英語・Proto-Xのいずれかを何百世代も進化させてみましょう。")
                 .foregroundStyle(.secondary)
             Button("シミュレーションを実行…") { store.showConfig = true }
                 .keyboardShortcut(.defaultAction)

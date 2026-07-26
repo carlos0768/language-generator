@@ -79,10 +79,26 @@ ctest --test-dir build            # unit tests + CLI end-to-end gates
 ./build/benchmarks/lang_bench     # performance check
 ```
 
+### Bundled source languages
+
+Three source languages ship with the simulator, selectable in the app's
+config sheet or via `--builtin` on the CLI:
+
+- `proto-x` — the PRD's Indo-European-flavored demo (SOV, 6 fusional cases,
+  3 genders, no articles)
+- `japanese` — modern Japanese (SOV; the case particles ga/o/no/ni/de/kara
+  modeled as agglutinative endings that erode; no articles, no gender)
+- `english` — modern English (SVO; articles; residual zero-nominative vs.
+  genitive *-s* case; the "going to" chain can innovate a future marker)
+
+Descriptions can be generated in English or Japanese
+(`--desc-lang en|ja`; the app defaults to Japanese).
+
 ### CLI
 
 ```sh
-langevolve demo [--seed S] [--generations N]
+langevolve demo [--builtin proto-x|japanese|english] [--desc-lang en|ja]
+           [--seed S] [--generations N]
 langevolve simulate [--source data/proto_x.json] --out project.json \
     [--seed S] [--generations N] [--branching 0|1] [--max-languages N]
 langevolve inspect project.json --word father          # derivation chain
