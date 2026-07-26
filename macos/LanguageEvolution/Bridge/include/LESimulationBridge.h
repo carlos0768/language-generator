@@ -89,6 +89,36 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) double maxAdoption;
 @end
 
+/// One stage of the translation pipeline, for the trace panel.
+@interface LETranslationStep : NSObject
+@property(nonatomic, copy) NSString *stage;
+@property(nonatomic, copy) NSString *detail;
+@end
+
+/// Result of a translation: the target text plus everything needed to explain
+/// how it was produced.
+@interface LETranslationResult : NSObject
+@property(nonatomic) BOOL ok;
+@property(nonatomic, copy) NSString *errorText;
+@property(nonatomic, copy) NSString *outputText;
+@property(nonatomic, copy) NSString *outputIPA;
+@property(nonatomic, copy) NSString *interlinear;
+/// The semantic graph read back as a sentence.
+@property(nonatomic, copy) NSString *meaningText;
+/// The semantic graph itself, as JSON.
+@property(nonatomic, copy) NSString *semanticsJSON;
+@property(nonatomic, copy) NSArray<LETranslationStep *> *steps;
+@property(nonatomic, copy) NSArray<NSString *> *warnings;
+@property(nonatomic) double confidence;
+@end
+
+/// One concept the semantic graph may refer to.
+@interface LEConcept : NSObject
+@property(nonatomic) uint32_t conceptId;
+@property(nonatomic, copy) NSString *gloss;
+@property(nonatomic, copy) NSString *wordClass;
+@end
+
 /// Owns one simulation result and answers all UI queries against it.
 /// Queries are backed by the in-memory C++ result (binary searches over
 /// sparse histories), so timeline scrubbing needs no re-parsing.
@@ -149,6 +179,38 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (NSArray<LERuleInfo *> *)rulesForLanguage:(uint32_t)languageId
     NS_SWIFT_NAME(rules(language:));
+
+#pragma mark - Translation
+
+/// Translates `text` from one language state into another. Both states are
+/// (language, generation) pairs, so a sentence can be rendered in the
+/// language as it was at any point in its history.
+- (LETranslationResult *)translateText:(NSString *)text
+                        sourceLanguage:(uint32_t)sourceLanguage
+                      sourceGeneration:(uint32_t)sourceGeneration
+                        targetLanguage:(uint32_t)targetLanguage
+                      targetGeneration:(uint32_t)targetGeneration
+    NS_SWIFT_NAME(translate(text:sourceLanguage:sourceGeneration:targetLanguage:targetGeneration:));
+
+/// Analyzes `text` into a semantic graph without generating any output.
+- (LETranslationResult *)analyzeText:(NSString *)text
+                            language:(uint32_t)languageId
+                          generation:(uint32_t)generation
+    NS_SWIFT_NAME(analyze(text:language:generation:));
+
+/// Generates target text from a semantic graph in JSON form. This is the only
+/// entry point an external analyzer feeds: the engine, not the model, decides
+/// what the target language actually says.
+- (LETranslationResult *)realizeSemanticsJSON:(NSString *)json
+                                     language:(uint32_t)languageId
+                                   generation:(uint32_t)generation
+    NS_SWIFT_NAME(realize(semanticsJSON:language:generation:));
+
+/// The concepts a semantic graph may refer to — also the vocabulary an
+/// external analyzer is restricted to.
+- (NSArray<LEConcept *> *)conceptsForLanguage:(uint32_t)languageId
+                                   generation:(uint32_t)generation
+    NS_SWIFT_NAME(concepts(language:generation:));
 
 @end
 

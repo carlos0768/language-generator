@@ -31,8 +31,24 @@ enum L10n {
         "nasalization": "鼻音化",
     ]
 
+    /// Stages of the translation pipeline, as returned by the engine.
+    static let translationStages: [String: String] = [
+        "input": "原文",
+        "analysis": "解析",
+        "semantics": "意味",
+        "target": "対象言語",
+        "lexicon": "語彙",
+        "morphology": "形態論",
+        "syntax": "統語",
+        "output": "出力",
+    ]
+
     static func eventType(_ key: String) -> String {
         eventTypes[key] ?? key
+    }
+
+    static func translationStage(_ key: String) -> String {
+        translationStages[key] ?? key
     }
 
     static func ruleCategory(_ key: String) -> String {
