@@ -53,6 +53,12 @@ causal links.
 - **Fully explainable** — every word keeps its complete derivation chain;
   every event records its causes; the grammar view explains *why* ("case
   endings merged → pressure toward fixed word order").
+- **Translation through meaning** — sentences are analyzed into a semantic
+  graph and re-generated in any language of the tree *at any generation*,
+  with the grammar and vocabulary of that moment; see
+  [docs/TRANSLATION.md](docs/TRANSLATION.md). An optional Claude-powered
+  layer parses arbitrary sentences and plans natural-sounding speech; with
+  AI off everything runs locally.
 
 ## Repository layout
 
@@ -107,6 +113,8 @@ langevolve inspect project.json --phonemes --gen 400   # inventory + diff
 langevolve inspect project.json --tree                 # family tree
 langevolve inspect project.json --timeline             # event log
 langevolve inspect project.json --vocabulary --from 0 --to 800
+langevolve translate project.json --from 0:0 --to 1:800 \
+    --text "父が水を飲んだ" --trace                     # translate across time
 langevolve verify project.json --determinism           # reproducibility gate
 langevolve export-source --out proto_x.json            # write the demo language
 ```

@@ -10,6 +10,7 @@
 #include "lang/ProtoX.h"
 #include "lang/SampleLanguages.h"
 #include "lang/Serialization.h"
+#include "lang/Translation.h"
 
 using namespace lang;
 
@@ -44,6 +45,12 @@ using namespace lang;
 @implementation LETreeNode
 @end
 @implementation LERuleInfo
+@end
+@implementation LETranslationStep
+@end
+@implementation LETranslationResult
+@end
+@implementation LEConcept
 @end
 
 namespace {
@@ -88,6 +95,70 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
 }
 
 }  // namespace
+
+#pragma mark - Translation
+
+namespace {
+
+const char *wordClassKey(WordClass wc) {
+  switch (wc) {
+    case WordClass::Noun: return "noun";
+    case WordClass::Verb: return "verb";
+    case WordClass::Adjective: return "adjective";
+    case WordClass::Adverb: return "adverb";
+    case WordClass::Pronoun: return "pronoun";
+    case WordClass::Determiner: return "determiner";
+    case WordClass::Adposition: return "adposition";
+    case WordClass::Numeral: return "numeral";
+    case WordClass::Conjunction: return "conjunction";
+    case WordClass::Particle: return "particle";
+    case WordClass::Other: return "other";
+  }
+  return "other";
+}
+
+LETranslationResult *wrap(const TranslationResult &r) {
+  LETranslationResult *out = [[LETranslationResult alloc] init];
+  out.ok = r.ok ? YES : NO;
+  out.errorText = str(r.error);
+  out.outputText = str(r.outputText);
+  out.outputIPA = str(r.outputIPA);
+  out.interlinear = str(r.interlinear);
+  out.meaningText = str(r.meaningText);
+  out.semanticsJSON = str(r.ok ? clauseToJson(r.semantics) : std::string());
+  out.confidence = r.confidence;
+
+  NSMutableArray<LETranslationStep *> *steps = [NSMutableArray array];
+  for (const TranslationStep &s : r.steps) {
+    LETranslationStep *step = [[LETranslationStep alloc] init];
+    step.stage = str(s.stage);
+    step.detail = str(s.detail);
+    [steps addObject:step];
+  }
+  out.steps = steps;
+
+  NSMutableArray<NSString *> *warnings = [NSMutableArray array];
+  for (const std::string &w : r.warnings) [warnings addObject:str(w)];
+  out.warnings = warnings;
+  return out;
+}
+
+LETranslationResult *failure(NSString *message) {
+  LETranslationResult *out = [[LETranslationResult alloc] init];
+  out.ok = NO;
+  out.errorText = message;
+  out.outputText = @"";
+  out.outputIPA = @"";
+  out.interlinear = @"";
+  out.meaningText = @"";
+  out.semanticsJSON = @"";
+  out.steps = @[];
+  out.warnings = @[];
+  return out;
+}
+
+}  // namespace
+
 
 @implementation LESimulationBridge {
   std::unique_ptr<SimulationResult> _result;  // freed by ARC via dealloc
@@ -324,6 +395,58 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
     info.initialAdoption = r.diffusion.initialAdoption;
     info.spreadRate = r.diffusion.spreadRate;
     info.maxAdoption = r.diffusion.maxAdoption;
+    [out addObject:info];
+  }
+  return out;
+}
+
+- (LETranslationResult *)translateText:(NSString *)text
+                        sourceLanguage:(uint32_t)sourceLanguage
+                      sourceGeneration:(uint32_t)sourceGeneration
+                        targetLanguage:(uint32_t)targetLanguage
+                      targetGeneration:(uint32_t)targetGeneration {
+  if (!_result) return failure(@"no simulation has been run");
+  TranslationEngine translator(*_result);
+  TranslationResult r = translator.translate(
+      LanguageStateId{sourceLanguage, sourceGeneration},
+      LanguageStateId{targetLanguage, targetGeneration},
+      std::string(text.UTF8String ?: ""));
+  return wrap(r);
+}
+
+- (LETranslationResult *)analyzeText:(NSString *)text
+                            language:(uint32_t)languageId
+                          generation:(uint32_t)generation {
+  if (!_result) return failure(@"no simulation has been run");
+  TranslationEngine translator(*_result);
+  TranslationResult r = translator.analyze(LanguageStateId{languageId, generation},
+                                           std::string(text.UTF8String ?: ""));
+  return wrap(r);
+}
+
+- (LETranslationResult *)realizeSemanticsJSON:(NSString *)json
+                                     language:(uint32_t)languageId
+                                   generation:(uint32_t)generation {
+  if (!_result) return failure(@"no simulation has been run");
+  SemanticClause clause;
+  std::string error;
+  if (!clauseFromJson(std::string(json.UTF8String ?: ""), clause, error))
+    return failure(str(error));
+  TranslationEngine translator(*_result);
+  return wrap(translator.realize(clause, LanguageStateId{languageId, generation}));
+}
+
+- (NSArray<LEConcept *> *)conceptsForLanguage:(uint32_t)languageId
+                                   generation:(uint32_t)generation {
+  NSMutableArray<LEConcept *> *out = [NSMutableArray array];
+  if (!_result) return out;
+  TranslationEngine translator(*_result);
+  for (const auto &c :
+       translator.conceptInventory(LanguageStateId{languageId, generation})) {
+    LEConcept *info = [[LEConcept alloc] init];
+    info.conceptId = c.id;
+    info.gloss = str(c.gloss);
+    info.wordClass = @(wordClassKey(c.wordClass));
     [out addObject:info];
   }
   return out;

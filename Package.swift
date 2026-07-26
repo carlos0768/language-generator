@@ -52,7 +52,7 @@ let package = Package(
             dependencies: ["LangBridge"],
             path: "macos/LanguageEvolution",
             exclude: ["Bridge"],
-            sources: ["App", "Views", "ViewModels"]
+            sources: ["App", "Views", "ViewModels", "Services"]
         ),
 
         // The same CLI that CMake builds on Linux, for engine validation on

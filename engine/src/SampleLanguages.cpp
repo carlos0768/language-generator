@@ -70,6 +70,22 @@ Language buildJapanese() {
   addWord(l, 31, "取る", "toɾɯ", WordClass::Verb, 0.71f);
   addWord(l, 32, "鳥", "toɾi", WordClass::Noun, 0.46f);
   addWord(l, 33, "名前", "namae", WordClass::Noun, 0.63f);
+  addWord(l, 34, "男", "otoko", WordClass::Noun, 0.77f);
+  addWord(l, 35, "女", "onna", WordClass::Noun, 0.76f);
+  addWord(l, 36, "子供", "kodomo", WordClass::Noun, 0.73f);
+  addWord(l, 37, "家", "ie", WordClass::Noun, 0.69f);
+  addWord(l, 38, "本", "hon", WordClass::Noun, 0.44f);
+  addWord(l, 39, "知る", "ʃiɾɯ", WordClass::Verb, 0.84f);
+  addWord(l, 40, "来る", "kɯɾɯ", WordClass::Verb, 0.83f);
+
+  // Grammatical markers (translation PRD): た/たち/ない/か evolve like words.
+  addWord(l, concepts::kPastMarker, "PAST", "ta", WordClass::Particle, 0.99f);
+  addWord(l, concepts::kPluralMarker, "PL", "tatʃi", WordClass::Particle,
+          0.99f);
+  addWord(l, concepts::kNegationMarker, "NEG", "nai", WordClass::Particle,
+          0.99f);
+  addWord(l, concepts::kQuestionMarker, "Q", "ka", WordClass::Particle,
+          0.99f);
 
   Grammar& g = l.grammar;
   g.wordOrder = WordOrder::SOV;
@@ -143,6 +159,23 @@ Language buildEnglish() {
   addWord(l, 31, "take", "tejk", WordClass::Verb, 0.71f);
   addWord(l, 32, "bird", "bəɹd", WordClass::Noun, 0.46f);
   addWord(l, 33, "name", "nejm", WordClass::Noun, 0.63f);
+  addWord(l, 34, "man", "mæn", WordClass::Noun, 0.77f);
+  addWord(l, 35, "woman", "wʊmən", WordClass::Noun, 0.76f);
+  addWord(l, 36, "child", "tʃajld", WordClass::Noun, 0.73f);
+  addWord(l, 37, "house", "haws", WordClass::Noun, 0.69f);
+  addWord(l, 38, "book", "bʊk", WordClass::Noun, 0.44f);
+  addWord(l, 39, "know", "now", WordClass::Verb, 0.84f);
+  addWord(l, 40, "come", "kʌm", WordClass::Verb, 0.83f);
+
+  // Grammatical markers: -ed, -s, not; born-grammaticalized articles.
+  addWord(l, concepts::kPastMarker, "PAST", "d", WordClass::Particle, 0.99f);
+  addWord(l, concepts::kPluralMarker, "PL", "z", WordClass::Particle, 0.99f);
+  addWord(l, concepts::kNegationMarker, "NEG", "nɑt", WordClass::Particle,
+          0.99f);
+  addWord(l, concepts::kDefiniteArticle, "the", "ðə", WordClass::Determiner,
+          0.99f);
+  addWord(l, concepts::kIndefiniteArticle, "a", "ə", WordClass::Determiner,
+          0.99f);
 
   Grammar& g = l.grammar;
   g.wordOrder = WordOrder::SVO;

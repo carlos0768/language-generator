@@ -44,6 +44,9 @@ struct ContentView: View {
         .sheet(isPresented: $store.showConfig) {
             ConfigSheet()
         }
+        .sheet(isPresented: $store.showSettings) {
+            SettingsSheet()
+        }
     }
 
     @ViewBuilder
@@ -56,6 +59,7 @@ struct ContentView: View {
         case .familyTree: FamilyTreeView()
         case .comparison: ComparisonView()
         case .timeline: EventTimelineView()
+        case .translator: TranslatorView()
         }
     }
 

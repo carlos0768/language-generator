@@ -12,6 +12,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case familyTree = "系統樹"
     case comparison = "比較"
     case timeline = "イベント年表"
+    case translator = "翻訳"
 
     var id: String { rawValue }
 
@@ -24,6 +25,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .familyTree: return "point.3.connected.trianglepath.dotted"
         case .comparison: return "rectangle.split.2x1"
         case .timeline: return "clock"
+        case .translator: return "character.bubble"
         }
     }
 }
@@ -87,10 +89,15 @@ final class SimulationStore: ObservableObject {
     @Published var selectedMeaning: UInt32?
     @Published var searchText = ""
     @Published var showConfig = false
+    @Published var showSettings = false
     @Published var config = ConfigModel()
     @Published var comparisonLeft: UInt32 = 0
     @Published var comparisonRight: UInt32 = 0
     @Published var lastError: String?
+
+    /// The translator panel's own state (PRD: translation is a first-class
+    /// view over the simulation, not a separate tool).
+    let translator = TranslatorModel()
 
     var generations: UInt32 { bridge.generations }
     var generation: UInt32 { UInt32(currentGeneration.rounded()) }
@@ -122,6 +129,7 @@ final class SimulationStore: ObservableObject {
         comparisonLeft = alive.first ?? 0
         comparisonRight = alive.count > 1 ? alive[1] : (alive.first ?? 0)
         selectedMeaning = nil
+        translator.reset(languages: allLanguageIds, generations: bridge.generations)
     }
 
     /// Clamp the language selection when scrubbing makes it invalid (e.g.
