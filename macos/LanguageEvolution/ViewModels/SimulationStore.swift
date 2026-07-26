@@ -1,4 +1,5 @@
 import AppKit
+import LangBridge
 import SwiftUI
 import UniformTypeIdentifiers
 

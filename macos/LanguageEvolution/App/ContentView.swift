@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Main window layout (PRD 20): sidebar sections on the left, the evolution

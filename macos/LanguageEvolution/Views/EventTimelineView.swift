@@ -1,3 +1,4 @@
+import LangBridge
 import SwiftUI
 
 /// Chronological list of evolution events up to the scrubber position
