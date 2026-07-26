@@ -188,6 +188,57 @@ const std::map<std::string, Features>& reverseMap() {
   return map;
 }
 
+const char* placeNameJa(Place p) {
+  switch (p) {
+    case Place::Bilabial: return "両唇";
+    case Place::Labiodental: return "唇歯";
+    case Place::Dental: return "歯";
+    case Place::Alveolar: return "歯茎";
+    case Place::Postalveolar: return "後部歯茎";
+    case Place::Palatal: return "硬口蓋";
+    case Place::Velar: return "軟口蓋";
+    case Place::Uvular: return "口蓋垂";
+    case Place::Glottal: return "声門";
+    default: return "";
+  }
+}
+
+const char* mannerNameJa(Manner m) {
+  switch (m) {
+    case Manner::Stop: return "閉鎖音";
+    case Manner::Affricate: return "破擦音";
+    case Manner::Fricative: return "摩擦音";
+    case Manner::Nasal: return "鼻音";
+    case Manner::Trill: return "ふるえ音";
+    case Manner::Tap: return "はじき音";
+    case Manner::Lateral: return "側面音";
+    case Manner::Approximant: return "接近音";
+    default: return "";
+  }
+}
+
+const char* heightNameJa(Height h) {
+  switch (h) {
+    case Height::Close: return "狭";
+    case Height::NearClose: return "準狭";
+    case Height::CloseMid: return "半狭";
+    case Height::Mid: return "中央";
+    case Height::OpenMid: return "半広";
+    case Height::NearOpen: return "準広";
+    case Height::Open: return "広";
+    default: return "";
+  }
+}
+
+const char* backnessNameJa(Backness b) {
+  switch (b) {
+    case Backness::Front: return "前舌";
+    case Backness::Central: return "中舌";
+    case Backness::Back: return "後舌";
+    default: return "";
+  }
+}
+
 const char* placeName(Place p) {
   switch (p) {
     case Place::Bilabial: return "bilabial";
@@ -304,8 +355,25 @@ std::optional<PhonemicForm> parseForm(const std::string& text) {
   return form;
 }
 
-std::string describeFeatures(const Features& f) {
+std::string describeFeatures(const Features& f, DescLang lang) {
   std::string s;
+  if (lang == DescLang::Japanese) {
+    if (f.type == SegType::Consonant) {
+      if (f.nasal && f.manner != Manner::Nasal) s += "前鼻音化";
+      s += f.voiced ? "有声" : "無声";
+      if (f.aspirated) s += "帯気";
+      s += placeNameJa(f.place);
+      s += mannerNameJa(f.manner);
+    } else {
+      if (f.nasal) s += "鼻音化した";
+      if (f.isLong) s += "長";
+      s += heightNameJa(f.height);
+      s += backnessNameJa(f.backness);
+      if (f.rounded) s += "円唇";
+      s += "母音";
+    }
+    return s;
+  }
   if (f.type == SegType::Consonant) {
     if (f.nasal && f.manner != Manner::Nasal) s += "prenasalized ";
     s += f.voiced ? "voiced " : "voiceless ";
@@ -324,8 +392,27 @@ std::string describeFeatures(const Features& f) {
   return s;
 }
 
-std::string describeMatcher(const FeatureMatcher& m) {
+std::string describeMatcher(const FeatureMatcher& m, DescLang lang) {
   std::string s;
+  if (lang == DescLang::Japanese) {
+    if (m.type && *m.type == SegType::Vowel) {
+      if (m.nasal && *m.nasal) s += "鼻音化した";
+      if (m.isLong && *m.isLong) s += "長";
+      if (m.height) s += heightNameJa(*m.height);
+      if (m.backness) s += backnessNameJa(*m.backness);
+      if (m.rounded) s += *m.rounded ? "円唇" : "非円唇";
+      s += "母音";
+      return s;
+    }
+    if (m.type && *m.type == SegType::Consonant) {
+      if (m.voiced) s += *m.voiced ? "有声" : "無声";
+      if (m.aspirated && *m.aspirated) s += "帯気";
+      if (m.place) s += placeNameJa(*m.place);
+      s += m.manner ? mannerNameJa(*m.manner) : "子音";
+      return s;
+    }
+    return "分節音";
+  }
   if (m.type && *m.type == SegType::Vowel) {
     if (m.nasal && *m.nasal) s += "nasalized ";
     if (m.isLong && *m.isLong) s += "long ";
@@ -339,7 +426,6 @@ std::string describeMatcher(const FeatureMatcher& m) {
     }
     if (m.rounded) s += *m.rounded ? "rounded " : "unrounded ";
     s += "vowel";
-    if (s == "vowel") s = "vowel";
     return s + "s";
   }
   if (m.type && *m.type == SegType::Consonant) {

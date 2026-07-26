@@ -7,7 +7,7 @@ struct TimelineScrubberView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("Generation")
+            Text("世代")
                 .foregroundStyle(.secondary)
             Slider(
                 value: $store.currentGeneration,

@@ -5,13 +5,13 @@ import UniformTypeIdentifiers
 
 /// Sidebar sections (PRD 20).
 enum SidebarSection: String, CaseIterable, Identifiable {
-    case vocabulary = "Vocabulary"
-    case grammar = "Grammar"
-    case phonology = "Phonology"
-    case rules = "Rules"
-    case familyTree = "Family Tree"
-    case comparison = "Comparison"
-    case timeline = "Event Timeline"
+    case vocabulary = "語彙"
+    case grammar = "文法"
+    case phonology = "音韻"
+    case rules = "規則"
+    case familyTree = "系統樹"
+    case comparison = "比較"
+    case timeline = "イベント年表"
 
     var id: String { rawValue }
 
@@ -28,8 +28,26 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Bundled source languages selectable in the config sheet.
+enum SourceLanguage: UInt32, CaseIterable, Identifiable {
+    case protoX = 0
+    case japanese = 1
+    case english = 2
+
+    var id: UInt32 { rawValue }
+
+    var label: String {
+        switch self {
+        case .protoX: return "Proto-X(印欧語風デモ)"
+        case .japanese: return "日本語"
+        case .english: return "英語"
+        }
+    }
+}
+
 /// Editable simulation parameters bound to the config sheet.
 struct ConfigModel {
+    var sourceLanguage: SourceLanguage = .japanese
     var seed: String = "483294"
     var generations: Double = 800
     var soundChangeRate: Double = 1.0
@@ -38,6 +56,7 @@ struct ConfigModel {
     var enableBranching: Bool = true
     var branchingRate: Double = 0.004
     var maxLanguages: Double = 3
+    var japaneseDescriptions: Bool = true
 
     func toBridge() -> LEConfig {
         let cfg = LEConfig()
@@ -49,6 +68,7 @@ struct ConfigModel {
         cfg.enableBranching = enableBranching
         cfg.branchingRate = branchingRate
         cfg.maxLanguages = UInt32(maxLanguages)
+        cfg.japaneseDescriptions = japaneseDescriptions
         return cfg
     }
 }
@@ -86,8 +106,9 @@ final class SimulationStore: ObservableObject {
     }
 
     func runSimulation() {
-        guard bridge.runDemo(config: config.toBridge()) else {
-            lastError = "Simulation failed"
+        guard bridge.runBuiltin(config.sourceLanguage.rawValue,
+                                config: config.toBridge()) else {
+            lastError = "シミュレーションに失敗しました"
             return
         }
         finishRun()
@@ -124,7 +145,7 @@ final class SimulationStore: ObservableObject {
             if bridge.loadProject(json: json) {
                 finishRun()
             } else {
-                lastError = "Not a valid project file"
+                lastError = "有効なプロジェクトファイルではありません"
             }
         } catch {
             lastError = error.localizedDescription

@@ -35,11 +35,24 @@ project simulated on Linux re-verifies on macOS and vice versa.
 
 ## Step 2 — run the app
 
+**Recommended: build a real .app bundle** (macOS only shows windows of
+processes it considers regular apps; a bare SwiftPM executable has no
+Info.plist, which can leave the app running with no visible window):
+
+```sh
+./scripts/make_app.sh     # builds build-app/LanguageEvolution.app and opens it
+```
+
+Development loop via Xcode also works:
+
 ```sh
 open Package.swift        # opens the package in Xcode
 ```
 
-In Xcode: select the **LanguageEvolutionApp** scheme → Run (⌘R).
+In Xcode: select the **LanguageEvolutionApp** scheme → Run (⌘R). The app
+promotes itself to a regular foreground application at launch
+(`AppActivator`), so the window should appear even unbundled; if it ever
+does not, use `./scripts/make_app.sh`.
 
 Or from the terminal:
 

@@ -48,6 +48,44 @@ TEST_CASE("project JSON round-trip preserves the full simulation") {
   }
 }
 
+TEST_CASE("Japanese description language bakes localized text") {
+  Language source = buildProtoX();
+  SimulationConfig cfg;
+  cfg.seed = 20260726;
+  cfg.generations = 400;
+  cfg.enableBranching = false;
+  cfg.descLanguage = DescLang::Japanese;
+
+  EvolutionEngine engine;
+  SimulationResult result = engine.simulate(source, cfg);
+
+  bool sawJapaneseSoundChange = false;
+  for (const EvolutionEvent& e : result.events) {
+    if (e.type == EventType::SoundChange &&
+        e.description.find("音変化") != std::string::npos) {
+      sawJapaneseSoundChange = true;
+      break;
+    }
+  }
+  CHECK(sawJapaneseSoundChange);
+
+  // The language setting is part of the config and must round-trip.
+  auto loaded = projectFromJson(projectToJson(result));
+  REQUIRE(loaded.has_value());
+  CHECK(loaded->config.descLanguage == DescLang::Japanese);
+  SimulationResult rerun = engine.simulate(loaded->source, loaded->config);
+  CHECK(resultsIdentical(result, rerun));
+
+  // Descriptions differ by language, but the linguistic content must not:
+  // the same seed with English descriptions produces identical final forms.
+  SimulationConfig en = cfg;
+  en.descLanguage = DescLang::English;
+  SimulationResult enResult = engine.simulate(source, en);
+  REQUIRE(enResult.nodes.size() == result.nodes.size());
+  CHECK(enResult.nodes[0].finalState.lexicon.entries() ==
+        result.nodes[0].finalState.lexicon.entries());
+}
+
 TEST_CASE("load-then-resimulate reproduces the stored result (PRD 4.2)") {
   Language source = buildProtoX();
   SimulationConfig cfg;

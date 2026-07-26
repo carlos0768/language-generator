@@ -7,6 +7,7 @@ add_library(lang_engine STATIC
   src/SimulationResult.cpp
   src/Serialization.cpp
   src/ProtoX.cpp
+  src/SampleLanguages.cpp
 )
 
 target_include_directories(lang_engine

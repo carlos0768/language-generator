@@ -8,6 +8,7 @@
 #include "lang/GrammarCoupling.h"
 #include "lang/Phonemes.h"
 #include "lang/ProtoX.h"
+#include "lang/SampleLanguages.h"
 #include "lang/Serialization.h"
 
 using namespace lang;
@@ -24,6 +25,7 @@ using namespace lang;
     _enableBranching = defaults.enableBranching;
     _branchingRate = defaults.branchingRate;
     _maxLanguages = defaults.maxLanguages;
+    _japaneseDescriptions = YES;
   }
   return self;
 }
@@ -60,23 +62,26 @@ SimulationConfig toCpp(LEConfig *config) {
   cfg.enableBranching = config.enableBranching;
   cfg.branchingRate = config.branchingRate;
   cfg.maxLanguages = config.maxLanguages;
+  cfg.descLanguage =
+      config.japaneseDescriptions ? DescLang::Japanese : DescLang::English;
   return cfg;
 }
 
 LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
-                           const std::string &explanation) {
+                           const std::string &explanation, DescLang lang) {
   LEGrammarInfo *info = [[LEGrammarInfo alloc] init];
   info.generation = gen;
   info.wordOrder = str(wordOrderName(g.wordOrder));
   info.caseCount = static_cast<uint32_t>(g.caseSystem.cases.size());
+  const char *separator = lang == DescLang::Japanese ? "\u30fb" : ", ";
   std::string names;
   for (std::size_t i = 0; i < g.caseSystem.cases.size(); ++i) {
-    if (i) names += ", ";
-    names += caseName(g.caseSystem.cases[i]);
+    if (i) names += separator;
+    names += caseName(g.caseSystem.cases[i], lang);
   }
   info.caseNames = str(names);
-  info.articles = str(articleSystemName(g.articleSystem));
-  info.tense = str(tenseSystemName(g.tenseSystem));
+  info.articles = str(articleSystemName(g.articleSystem, lang));
+  info.tense = str(tenseSystemName(g.tenseSystem, lang));
   info.genders = g.grammaticalGenders;
   info.explanation = str(explanation);
   return info;
@@ -89,10 +94,19 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
 }
 
 - (BOOL)runDemoWithConfig:(LEConfig *)config {
-  Language source = buildProtoX();
+  return [self runBuiltinSource:0 config:config];
+}
+
+- (BOOL)runBuiltinSource:(uint32_t)source config:(LEConfig *)config {
+  Language lang;
+  switch (source) {
+    case 1: lang = buildJapanese(); break;
+    case 2: lang = buildEnglish(); break;
+    default: lang = buildProtoX(); break;
+  }
   EvolutionEngine engine;
   _result = std::make_unique<SimulationResult>(
-      engine.simulate(source, toCpp(config)));
+      engine.simulate(lang, toCpp(config)));
   return YES;
 }
 
@@ -199,7 +213,8 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
     if (s.rule != kNoRule && s.rule < _result->rules.size()) {
       step.ruleText = str(_result->rules[s.rule].description);
     } else {
-      step.ruleText = str(s.note == "initial form" ? "" : s.note);
+      bool isSeed = s.note == "initial form" || s.note == "\u521d\u671f\u5f62";
+      step.ruleText = str(isSeed ? "" : s.note);
     }
     [steps addObject:step];
   }
@@ -211,7 +226,8 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
   if (!_result) return nil;
   const GrammarSnapshot *snap = _result->grammarSnapshotAt(languageId, gen);
   if (!snap) return nil;
-  return grammarInfo(snap->grammar, snap->gen, snap->explanation);
+  return grammarInfo(snap->grammar, snap->gen, snap->explanation,
+                     _result->config.descLanguage);
 }
 
 - (NSArray<LEGrammarInfo *> *)grammarTimelineForLanguage:(uint32_t)languageId
@@ -227,7 +243,8 @@ LEGrammarInfo *grammarInfo(const Grammar &g, Generation gen,
   for (auto it = path.rbegin(); it != path.rend(); ++it) {
     for (const GrammarSnapshot &s : (*it)->grammarSnapshots) {
       if (s.gen > gen) break;
-      [out addObject:grammarInfo(s.grammar, s.gen, s.explanation)];
+      [out addObject:grammarInfo(s.grammar, s.gen, s.explanation,
+                                 _result->config.descLanguage)];
     }
   }
   return out;

@@ -73,7 +73,24 @@ std::string exampleFor(const SoundChangeRule& rule,
 
 }  // namespace
 
-const char* categoryName(SCCategory c) {
+const char* categoryName(SCCategory c, DescLang lang) {
+  if (lang == DescLang::Japanese) {
+    switch (c) {
+      case SCCategory::Lenition: return "弱化";
+      case SCCategory::Fortition: return "強化";
+      case SCCategory::Palatalization: return "口蓋化";
+      case SCCategory::Assimilation: return "同化";
+      case SCCategory::FinalDeletion: return "語末削除";
+      case SCCategory::VowelRaising: return "母音上昇";
+      case SCCategory::VowelLowering: return "母音下降";
+      case SCCategory::VowelFronting: return "母音前舌化";
+      case SCCategory::VowelReduction: return "母音弱化";
+      case SCCategory::Epenthesis: return "音挿入";
+      case SCCategory::Metathesis: return "音位転換";
+      case SCCategory::Nasalization: return "鼻音化";
+    }
+    return "?";
+  }
   switch (c) {
     case SCCategory::Lenition: return "lenition";
     case SCCategory::Fortition: return "fortition";
@@ -123,7 +140,9 @@ std::optional<SCCategory> RuleLibrary::sampleCategory(
 }
 
 std::optional<SoundChangeRule> RuleLibrary::instantiate(
-    SCCategory category, const std::vector<PhonemeId>& inv, Rng& rng) const {
+    SCCategory category, const std::vector<PhonemeId>& inv, Rng& rng,
+    DescLang lang) const {
+  const bool ja = lang == DescLang::Japanese;
   SoundChangeRule rule;
   rule.category = category;
 
@@ -138,8 +157,10 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       bool spirantize = rng.chance(0.5);
       if (spirantize) rule.transform.set.manner = Manner::Fricative;
       rule.description =
-          std::string("Lenition: voiceless stops become voiced ") +
-          (spirantize ? "fricatives" : "stops") + " between vowels";
+          ja ? std::string("弱化: 母音間で無声閉鎖音が有声") +
+                   (spirantize ? "摩擦音" : "閉鎖音") + "になる"
+             : std::string("Lenition: voiceless stops become voiced ") +
+                   (spirantize ? "fricatives" : "stops") + " between vowels";
       break;
     }
     case SCCategory::Fortition: {
@@ -168,8 +189,11 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       // (v -> b, not an unpronounceable labiodental stop).
       if (chosen.place == Place::Labiodental)
         rule.transform.set.place = Place::Bilabial;
-      rule.description = "Fortition: " + describeMatcher(rule.target) +
-                         " become stops word-initially";
+      rule.description =
+          ja ? "強化: 語頭で" + describeMatcher(rule.target, lang) +
+                   "が閉鎖音になる"
+             : "Fortition: " + describeMatcher(rule.target) +
+                   " become stops word-initially";
       break;
     }
     case SCCategory::Palatalization: {
@@ -188,11 +212,15 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.transform.kind = Transformation::Kind::SetFeatures;
       rule.transform.set.place = Place::Postalveolar;
       rule.transform.set.manner = Manner::Affricate;
-      rule.description = "Palatalization: " +
-                         std::string(*m.place == Place::Velar ? "velar"
-                                                              : "alveolar") +
-                         " stops become postalveolar affricates before front "
-                         "vowels";
+      rule.description =
+          ja ? std::string("口蓋化: 前舌母音の前で") +
+                   (*m.place == Place::Velar ? "軟口蓋" : "歯茎") +
+                   "閉鎖音が後部歯茎破擦音になる"
+             : "Palatalization: " +
+                   std::string(*m.place == Place::Velar ? "velar"
+                                                        : "alveolar") +
+                   " stops become postalveolar affricates before front "
+                   "vowels";
       break;
     }
     case SCCategory::Assimilation: {
@@ -209,7 +237,8 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.transform.copyFromLeft = false;
       rule.transform.copyPlace = true;
       rule.description =
-          "Assimilation: nasals take the place of a following stop";
+          ja ? "同化: 鼻音が後続する閉鎖音の調音点に同化する"
+             : "Assimilation: nasals take the place of a following stop";
       break;
     }
     case SCCategory::FinalDeletion: {
@@ -218,16 +247,21 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       if (vowel) {
         rule.target = FeatureMatcher::anyVowel();
         rule.position = PositionReq::NonInitialVowel;
-        rule.description = "Final unstressed vowels are deleted";
+        rule.description = ja ? "語末の強勢のない母音が脱落する"
+                              : "Final unstressed vowels are deleted";
       } else {
         FeatureMatcher m = FeatureMatcher::anyConsonant();
         m.manner = rng.chance(0.5) ? Manner::Stop : Manner::Fricative;
         if (!anyMatch(inv, m)) return std::nullopt;
         rule.target = m;
         rule.description =
-            "Final " +
-            std::string(m.manner == Manner::Stop ? "stops" : "fricatives") +
-            " are deleted";
+            ja ? std::string("語末の") +
+                     (m.manner == Manner::Stop ? "閉鎖音" : "摩擦音") +
+                     "が脱落する"
+               : "Final " +
+                     std::string(m.manner == Manner::Stop ? "stops"
+                                                          : "fricatives") +
+                     " are deleted";
       }
       rule.env = Environment::wordFinal();
       rule.transform.kind = Transformation::Kind::DeleteSegment;
@@ -248,8 +282,10 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.target.backness = chosen.backness;
       rule.transform.kind = Transformation::Kind::SetFeatures;
       rule.transform.set.height = raiseClassic(chosen.height);
-      rule.description = "Vowel raising: " +
-                         describeMatcher(rule.target) + " are raised";
+      rule.description =
+          ja ? "母音上昇: " + describeMatcher(rule.target, lang) + "が上昇する"
+             : "Vowel raising: " + describeMatcher(rule.target) +
+                   " are raised";
       break;
     }
     case SCCategory::VowelLowering: {
@@ -266,8 +302,10 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.target.backness = chosen.backness;
       rule.transform.kind = Transformation::Kind::SetFeatures;
       rule.transform.set.height = lowerClassic(chosen.height);
-      rule.description = "Vowel lowering: " +
-                         describeMatcher(rule.target) + " are lowered";
+      rule.description =
+          ja ? "母音下降: " + describeMatcher(rule.target, lang) + "が下降する"
+             : "Vowel lowering: " + describeMatcher(rule.target) +
+                   " are lowered";
       break;
     }
     case SCCategory::VowelFronting: {
@@ -278,7 +316,8 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.target = m;
       rule.transform.kind = Transformation::Kind::SetFeatures;
       rule.transform.set.backness = Backness::Front;
-      rule.description = "Vowel fronting: back vowels are fronted";
+      rule.description = ja ? "母音前舌化: 後舌母音が前舌化する"
+                            : "Vowel fronting: back vowels are fronted";
       break;
     }
     case SCCategory::VowelReduction: {
@@ -290,7 +329,9 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.transform.set.backness = Backness::Central;
       rule.transform.set.rounded = false;
       rule.transform.set.isLong = false;
-      rule.description = "Vowel reduction: unstressed vowels become schwa";
+      rule.description =
+          ja ? "母音弱化: 強勢のない母音が曖昧母音(シュワー)になる"
+             : "Vowel reduction: unstressed vowels become schwa";
       break;
     }
     case SCCategory::Epenthesis: {
@@ -310,8 +351,11 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       }
       rule.transform.inserted = epenthetic;
       rule.transform.insertAfter = true;
-      rule.description = "Epenthesis: " + ipaSymbol(epenthetic) +
-                         " is inserted inside consonant clusters";
+      rule.description =
+          ja ? "音挿入: 子音連続の間に " + ipaSymbol(epenthetic) +
+                   " が挿入される"
+             : "Epenthesis: " + ipaSymbol(epenthetic) +
+                   " is inserted inside consonant clusters";
       break;
     }
     case SCCategory::Metathesis: {
@@ -326,7 +370,9 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.target = liquid;
       rule.env = Environment::afterSegment(FeatureMatcher::anyVowel());
       rule.transform.kind = Transformation::Kind::Metathesize;
-      rule.description = "Metathesis: liquids swap with a preceding vowel";
+      rule.description =
+          ja ? "音位転換: 流音が直前の母音と入れ替わる"
+             : "Metathesis: liquids swap with a preceding vowel";
       break;
     }
     case SCCategory::Nasalization: {
@@ -339,7 +385,9 @@ std::optional<SoundChangeRule> RuleLibrary::instantiate(
       rule.env = Environment::beforeSegment(nasal);
       rule.transform.kind = Transformation::Kind::SetFeatures;
       rule.transform.set.nasal = true;
-      rule.description = "Nasalization: vowels nasalize before nasals";
+      rule.description =
+          ja ? "鼻音化: 鼻音の前で母音が鼻母音化する"
+             : "Nasalization: vowels nasalize before nasals";
       break;
     }
   }

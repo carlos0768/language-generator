@@ -13,6 +13,11 @@ let package = Package(
     platforms: [
         .macOS(.v13)
     ],
+    products: [
+        .executable(name: "LanguageEvolutionApp",
+                    targets: ["LanguageEvolutionApp"]),
+        .executable(name: "langevolve-spm", targets: ["langevolve-spm"]),
+    ],
     targets: [
         // C++20 simulation engine (also built by CMake on Linux; one source
         // of truth, two build fronts).

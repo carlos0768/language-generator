@@ -27,9 +27,11 @@ std::string formToString(const PhonemicForm& form);
 // symbol. Understands the same inventory as featuresForSymbol.
 std::optional<PhonemicForm> parseForm(const std::string& text);
 
-// Human-readable natural-class description, e.g. "voiceless velar stop",
-// "front vowel". Used for auto-generated rule descriptions.
-std::string describeMatcher(const FeatureMatcher& m);
-std::string describeFeatures(const Features& f);
+// Human-readable natural-class description, e.g. "voiceless velar stop" /
+// "無声軟口蓋閉鎖音". Used for auto-generated rule descriptions.
+std::string describeMatcher(const FeatureMatcher& m,
+                            DescLang lang = DescLang::English);
+std::string describeFeatures(const Features& f,
+                             DescLang lang = DescLang::English);
 
 }  // namespace lang

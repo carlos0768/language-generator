@@ -24,10 +24,11 @@ class RuleLibrary {
   // Instantiates a concrete rule of the category against the active phoneme
   // inventory. Returns nullopt when the category is not applicable (e.g. no
   // voiceless stops to lenite). The returned rule has no id and no time range
-  // set — the engine assigns those.
+  // set — the engine assigns those. `lang` selects the language of the
+  // generated human-readable description.
   std::optional<SoundChangeRule> instantiate(
-      SCCategory category, const std::vector<PhonemeId>& inventory,
-      Rng& rng) const;
+      SCCategory category, const std::vector<PhonemeId>& inventory, Rng& rng,
+      DescLang lang = DescLang::English) const;
 };
 
 }  // namespace lang

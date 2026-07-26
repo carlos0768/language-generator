@@ -13,7 +13,7 @@ struct FamilyTreeView: View {
                 if let root = store.bridge.familyTree() {
                     TreeNodeView(node: root, depth: 0)
                 } else {
-                    Text("No tree").foregroundStyle(.secondary)
+                    Text("系統樹がありません").foregroundStyle(.secondary)
                 }
             }
             .padding()
@@ -51,7 +51,7 @@ private struct TreeNodeView: View {
                     Text(node.name)
                         .fontWeight(store.selectedLanguage == node.languageId
                                     ? .bold : .regular)
-                    Text("gen \(node.birthGen)–\(node.endGen)")
+                    Text("世代 \(node.birthGen)–\(node.endGen)")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

@@ -149,6 +149,7 @@ json toJson(const SimulationConfig& c) {
               {"enableBranching", c.enableBranching},
               {"branchingRate", c.branchingRate},
               {"maxLanguages", c.maxLanguages},
+              {"descLanguage", static_cast<int>(c.descLanguage)},
               {"categoryEnabled", cats}};
 }
 
@@ -162,6 +163,7 @@ SimulationConfig configFromJson(const json& j) {
   c.enableBranching = j.at("enableBranching").get<bool>();
   c.branchingRate = j.at("branchingRate").get<double>();
   c.maxLanguages = j.at("maxLanguages").get<std::uint32_t>();
+  c.descLanguage = static_cast<DescLang>(j.value("descLanguage", 0));
   if (j.contains("categoryEnabled")) {
     const auto& cats = j.at("categoryEnabled");
     for (std::size_t i = 0; i < kNumCategories && i < cats.size(); ++i)

@@ -65,8 +65,10 @@ std::vector<PlanNode> planTree(const SimulationConfig& cfg,
     return nodes;
 
   Rng rng(Rng::mix(cfg.seed, 0x7EE501AB));
+  const bool ja = cfg.descLanguage == DescLang::Japanese;
   static constexpr const char* kDirections[] = {"Northern", "Southern",
                                                 "Eastern", "Western"};
+  static constexpr const char* kDirectionsJa[] = {"北", "南", "東", "西"};
   const std::string base = baseName(rootName);
   // Do not split so late that descendants have no time to diverge.
   const Generation latestSplit =
@@ -80,10 +82,11 @@ std::vector<PlanNode> planTree(const SimulationConfig& cfg,
       child.birthGen = g;
       child.endGen = cfg.generations;
       if (!nodes[id].parent.has_value()) {
-        // First-level splits get directional names (PRD 15 example).
-        child.name =
-            std::string(kDirections[nodes[id].children.size() % 4]) + "-" +
-            base;
+        // First-level splits get directional names (PRD 15 example);
+        // Japanese mode composes them natively (北日本語, 南英語, ...).
+        std::size_t dir = nodes[id].children.size() % 4;
+        child.name = ja ? std::string(kDirectionsJa[dir]) + base
+                        : std::string(kDirections[dir]) + "-" + base;
       } else {
         child.name = synthesizeName(rng);
       }
@@ -185,7 +188,8 @@ class BranchSimulator {
 
     if (!node_.children.empty()) {
       // The split itself is recorded on the parent (PRD 15).
-      std::string desc = "Language " + lang_.name + " split";
+      std::string desc = ja() ? "言語 " + lang_.name + " が分岐した"
+                              : "Language " + lang_.name + " split";
       addEvent(EventType::LanguageSplit, plan_.endGen, kNoRule, {}, desc);
     }
 
@@ -206,13 +210,14 @@ class BranchSimulator {
     for (const LexicalEntry& e : lang_.lexicon.entries()) {
       DerivationTimeline tl;
       tl.meaning = e.meaning;
-      tl.steps.push_back({plan_.birthGen, kNoRule, e.form, "initial form"});
+      tl.steps.push_back({plan_.birthGen, kNoRule, e.form,
+                          ja() ? "初期形" : "initial form"});
       node_.wordTimelines.push_back(std::move(tl));
     }
     GrammarSnapshot snap;
     snap.gen = plan_.birthGen;
     snap.grammar = lang_.grammar;
-    snap.explanation = "initial grammar";
+    snap.explanation = ja() ? "初期文法" : "initial grammar";
     node_.grammarSnapshots.push_back(std::move(snap));
 
     InventoryDelta delta;
@@ -271,6 +276,9 @@ class BranchSimulator {
     return static_cast<std::uint32_t>(events_.size() - 1);
   }
 
+  bool ja() const { return cfg_.descLanguage == DescLang::Japanese; }
+  DescLang lang() const { return cfg_.descLanguage; }
+
   // -- sound change ---------------------------------------------------------
 
   void maybeInstantiateRule(Generation g) {
@@ -279,7 +287,7 @@ class BranchSimulator {
     auto cat = library_.sampleCategory(cfg_, rng_);
     if (!cat) return;
     std::vector<PhonemeId> inv = activeFromCounts();
-    auto maybeRule = library_.instantiate(*cat, inv, rng_);
+    auto maybeRule = library_.instantiate(*cat, inv, rng_, lang());
     if (!maybeRule) return;
 
     ActiveRule ar;
@@ -328,8 +336,11 @@ class BranchSimulator {
 
     ar.activationEventLocal = addEvent(
         EventType::SoundChange, g, ar.rule.id, {},
-        "Sound change (" + std::string(categoryName(ar.rule.category)) +
-            "): " + ar.rule.description);
+        ja() ? "音変化(" + std::string(categoryName(ar.rule.category, lang())) +
+                   "): " + ar.rule.description
+             : "Sound change (" +
+                   std::string(categoryName(ar.rule.category)) + "): " +
+                   ar.rule.description);
     // Keep the definitive copy of the rule; ActiveRule keeps a working copy.
     retiredRules_.push_back(ar.rule);
     active_.push_back(std::move(ar));
@@ -376,8 +387,11 @@ class BranchSimulator {
       }
       if (changed) {
         grammarDirty_ = true;
-        appendExplanation("Case endings eroded by sound change (" +
-                          ar.rule.description + ").");
+        appendExplanation(
+            ja() ? "音変化により格語尾が侵食された(" + ar.rule.description +
+                       ")。"
+                 : "Case endings eroded by sound change (" +
+                       ar.rule.description + ").");
         recentEndingChangeEvents_.push_back(ar.activationEventLocal);
       }
     }
@@ -397,15 +411,19 @@ class BranchSimulator {
       if (!cs.hasCase(loser) || !cs.hasCase(winner)) continue;
       mergeCase(cs, loser, winner);
       std::string desc =
-          std::string("Case merger: the ") + caseName(loser) + " merged into the " +
-          caseName(winner) +
-          " because their endings became phonologically identical";
+          ja() ? std::string("格の融合: ") + caseName(loser, lang()) +
+                     "の語尾が" + caseName(winner, lang()) +
+                     "と音韻的に同形になったため、" + caseName(loser, lang()) +
+                     "が" + caseName(winner, lang()) + "に融合した"
+               : std::string("Case merger: the ") + caseName(loser) +
+                     " merged into the " + caseName(winner) +
+                     " because their endings became phonologically identical";
       std::uint32_t ev =
           addEvent(EventType::CaseLoss, g, kNoRule,
                    dedupCauses(recentEndingChangeEvents_), desc);
       caseLossEventsLocal_.push_back(ev);
       grammarDirty_ = true;
-      appendExplanation(desc + ".");
+      appendExplanation(desc + (ja() ? "\u3002" : "."));
     }
 
     // Partial homophony: merger under analogical pressure, probabilistic.
@@ -414,15 +432,19 @@ class BranchSimulator {
       if (!rng_.chance(cfg_.grammarChangeRate * 0.02)) continue;
       mergeCase(cs, loser, winner);
       std::string desc =
-          std::string("Case merger: the ") + caseName(loser) + " merged into the " +
-          caseName(winner) +
-          " after their endings became identical in most declensions";
+          ja() ? std::string("格の融合: 多くの語形変化クラスで語尾が同形に") +
+                     "なったため、" + caseName(loser, lang()) + "が" +
+                     caseName(winner, lang()) + "に融合した"
+               : std::string("Case merger: the ") + caseName(loser) +
+                     " merged into the " + caseName(winner) +
+                     " after their endings became identical in most "
+                     "declensions";
       std::uint32_t ev =
           addEvent(EventType::CaseLoss, g, kNoRule,
                    dedupCauses(recentEndingChangeEvents_), desc);
       caseLossEventsLocal_.push_back(ev);
       grammarDirty_ = true;
-      appendExplanation(desc + ".");
+      appendExplanation(desc + (ja() ? "\u3002" : "."));
     }
 
     maybeLoseCaseSystem(g);
@@ -432,14 +454,16 @@ class BranchSimulator {
     CaseSystem& cs = lang_.grammar.caseSystem;
     if (!caseSystemExhausted(cs)) return;
     std::string desc =
-        "Case system lost: the last remaining case is no longer marked on "
-        "any declension";
+        ja() ? "格体系の消失: 最後に残った格がどの語形変化クラスでも"
+               "標示されなくなった"
+             : "Case system lost: the last remaining case is no longer "
+               "marked on any declension";
     std::uint32_t ev = addEvent(EventType::CaseLoss, g, kNoRule,
                                 dedupCauses(recentEndingChangeEvents_), desc);
     caseLossEventsLocal_.push_back(ev);
     cs.cases.clear();
     grammarDirty_ = true;
-    appendExplanation(desc + ".");
+    appendExplanation(desc + (ja() ? "\u3002" : "."));
   }
 
   void maybeShiftWordOrder(Generation g) {
@@ -454,15 +478,18 @@ class BranchSimulator {
 
     WordOrder old = gr.wordOrder;
     gr.wordOrder = WordOrder::SVO;
-    std::string desc = std::string("Word order shifted from ") +
-                       wordOrderName(old) +
-                       " to SVO: case distinctions weakened until fixed "
-                       "constituent order became necessary to mark grammatical "
-                       "roles";
+    std::string desc =
+        ja() ? std::string("語順が") + wordOrderName(old) +
+                   "からSVOに変化: 格の区別が弱まり、文法関係を示すために"
+                   "固定語順が必要になった"
+             : std::string("Word order shifted from ") + wordOrderName(old) +
+                   " to SVO: case distinctions weakened until fixed "
+                   "constituent order became necessary to mark grammatical "
+                   "roles";
     addEvent(EventType::WordOrderShift, g, kNoRule,
              dedupCauses(caseLossEventsLocal_), desc);
     grammarDirty_ = true;
-    appendExplanation(desc + ".");
+    appendExplanation(desc + (ja() ? "\u3002" : "."));
   }
 
   void stepGrammaticalization(Generation g) {
@@ -479,16 +506,23 @@ class BranchSimulator {
       const char* article =
           chain.target == GrammaticalizationTarget::IndefiniteArticle ? "an "
                                                                       : "a ";
-      std::string desc = "Grammaticalization: '" + src->gloss + "' (" +
-                         formToString(src->form) + ") advanced to " +
-                         grammaticalizationStageName(chain.stage) +
-                         " on its way to becoming " + article +
-                         grammaticalizationTargetName(chain.target);
+      std::string desc =
+          ja() ? "文法化: '" + src->gloss + "' (" + formToString(src->form) +
+                     ") が" +
+                     grammaticalizationStageName(chain.stage, lang()) +
+                     "の段階に進んだ(" +
+                     grammaticalizationTargetName(chain.target, lang()) +
+                     "への発達過程)"
+               : "Grammaticalization: '" + src->gloss + "' (" +
+                     formToString(src->form) + ") advanced to " +
+                     grammaticalizationStageName(chain.stage) +
+                     " on its way to becoming " + article +
+                     grammaticalizationTargetName(chain.target);
       std::uint32_t ev =
           addEvent(EventType::Grammaticalization, g, kNoRule, {}, desc);
       (void)ev;
       grammarDirty_ = true;
-      appendExplanation(desc + ".");
+      appendExplanation(desc + (ja() ? "\u3002" : "."));
 
       // Grammar effects when the item becomes a function word (PRD 14).
       if (chain.stage == GrammaticalizationStage::FunctionWord) {
@@ -505,7 +539,8 @@ class BranchSimulator {
           src->form = reduced;
           countForm(src->form, 1);
           recordStep(src->meaning, g, kNoRule, reduced,
-                     "phonological reduction under grammaticalization");
+                     ja() ? "文法化に伴う音形の縮約"
+                          : "phonological reduction under grammaticalization");
         }
       }
     }
@@ -567,14 +602,18 @@ class BranchSimulator {
 
       PhonemicForm neo = coinWord(consonants, vowels);
       if (neo == e.form) continue;
-      std::string desc = "Word replacement: '" + e.gloss + "' " +
-                         formToString(e.form) + " was replaced by " +
-                         formToString(neo);
+      std::string desc =
+          ja() ? "語彙置換: '" + e.gloss + "' " + formToString(e.form) +
+                     " が " + formToString(neo) + " に置き換わった"
+               : "Word replacement: '" + e.gloss + "' " +
+                     formToString(e.form) + " was replaced by " +
+                     formToString(neo);
       countForm(e.form, -1);
       e.form = neo;
       countForm(e.form, 1);
       addEvent(EventType::WordReplacement, g, kNoRule, {}, desc);
-      recordStep(e.meaning, g, kNoRule, e.form, "lexical replacement");
+      recordStep(e.meaning, g, kNoRule, e.form,
+                 ja() ? "語彙置換" : "lexical replacement");
     }
   }
 
@@ -624,7 +663,7 @@ class BranchSimulator {
                         now.begin(), now.end(), std::back_inserter(removed));
 
     if (!added.empty()) {
-      std::string desc = "New phonemes: ";
+      std::string desc = ja() ? "新しい音素: " : "New phonemes: ";
       for (std::size_t i = 0; i < added.size(); ++i) {
         if (i) desc += ", ";
         desc += "/" + ipaSymbol(added[i]) + "/";
@@ -632,7 +671,7 @@ class BranchSimulator {
       addEvent(EventType::PhonemeCreation, g, kNoRule, {}, desc);
     }
     if (!removed.empty()) {
-      std::string desc = "Lost phonemes: ";
+      std::string desc = ja() ? "消失した音素: " : "Lost phonemes: ";
       for (std::size_t i = 0; i < removed.size(); ++i) {
         if (i) desc += ", ";
         desc += "/" + ipaSymbol(removed[i]) + "/";

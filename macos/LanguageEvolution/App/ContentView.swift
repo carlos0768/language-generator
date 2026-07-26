@@ -26,7 +26,7 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItemGroup {
                     if store.hasResult {
-                        Picker("Language", selection: $store.selectedLanguage) {
+                        Picker("言語", selection: $store.selectedLanguage) {
                             ForEach(store.aliveLanguageIds, id: \.self) { id in
                                 Text(store.bridge.languageName(id)).tag(id)
                             }
@@ -36,7 +36,7 @@ struct ContentView: View {
                     Button {
                         store.showConfig = true
                     } label: {
-                        Label("Run", systemImage: "play.fill")
+                        Label("実行", systemImage: "play.fill")
                     }
                 }
             }
@@ -64,11 +64,11 @@ struct ContentView: View {
             Image(systemName: "globe")
                 .font(.system(size: 44))
                 .foregroundStyle(.secondary)
-            Text("No simulation yet")
+            Text("まだシミュレーションがありません")
                 .font(.title2)
-            Text("Run the bundled Proto-X demo or configure your own simulation.")
+            Text("日本語・英語・Proto-Xのいずれかを何百世代も進化させてみましょう。")
                 .foregroundStyle(.secondary)
-            Button("Run Simulation…") { store.showConfig = true }
+            Button("シミュレーションを実行…") { store.showConfig = true }
                 .keyboardShortcut(.defaultAction)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
