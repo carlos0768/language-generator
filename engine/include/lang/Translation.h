@@ -39,6 +39,13 @@ struct SemanticNP {
   SNumber number = SNumber::Singular;
   SDefiniteness definiteness = SDefiniteness::Unspecified;
 
+  // A word outside the concept inventory (conceptId == 0): it is borrowed
+  // into the source language and run through the recorded sound-change
+  // history, so even "banana" reaches the target generation in a historically
+  // correct shape instead of being silently replaced by a nearby concept.
+  PhonemicForm loanForm;
+  std::string loanGloss;
+
   bool operator==(const SemanticNP&) const = default;
 };
 
@@ -116,5 +123,9 @@ class TranslationEngine {
 std::string describeClause(const SemanticClause& clause,
                            const std::vector<TranslationEngine::ConceptInfo>& v,
                            DescLang lang = DescLang::English);
+
+// Kana (hiragana/katakana) to engine IPA, for reading loanwords like バナナ
+// without any AI. Empty result if the text contains anything but kana.
+std::string kanaToIpa(const std::string& text);
 
 }  // namespace lang

@@ -38,6 +38,7 @@ enum L10n {
         "semantics": "意味",
         "target": "対象言語",
         "lexicon": "語彙",
+        "loan": "借用",
         "morphology": "形態論",
         "syntax": "統語",
         "output": "出力",

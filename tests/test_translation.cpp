@@ -243,6 +243,36 @@ TEST_CASE("definiteness is expressed only once the language has articles") {
   }
 }
 
+TEST_CASE("pronouns never take an article, even marked definite") {
+  // Modern English (gen 0) has both articles, so a definite noun gets one —
+  // but a definite pronoun must not ("the I" is not a sentence).
+  const SimulationResult& r = english();
+  TranslationEngine tr(r);
+  constexpr MeaningId kI = 27;
+
+  SemanticClause clause;
+  clause.predicate = kSee;
+  SemanticNP agent{SemanticRole::Agent, kI};
+  agent.definiteness = SDefiniteness::Definite;
+  SemanticNP patient{SemanticRole::Patient, kFish};
+  patient.definiteness = SDefiniteness::Definite;
+  clause.arguments = {agent, patient};
+
+  TranslationResult out = tr.realize(clause, {0, 0});
+  REQUIRE(out.ok);
+  const std::string article = formToString(r.formAt(0, concepts::kDefiniteArticle, 0));
+  REQUIRE(!article.empty());
+  // Exactly one DEF in the gloss (the fish), and the sentence does not start
+  // with the article.
+  const std::string& gloss = out.interlinear;
+  auto first = gloss.find("DEF");
+  REQUIRE(first != std::string::npos);
+  CHECK(gloss.find("DEF", first + 3) == std::string::npos);
+  CHECK(out.outputText.rfind(article + " ", 0) != 0);
+  // And no warning either: pronoun definiteness is absorbed, not lost.
+  CHECK_FALSE(hasWarningContaining(out, "definite"));
+}
+
 TEST_CASE("case loss is reported as information moving to word order") {
   const SimulationResult& r = english();
   TranslationEngine tr(r);
@@ -313,6 +343,177 @@ TEST_CASE("translation between two descendants goes through the meaning") {
   TranslationResult inB = tr.realize(clause, b);
   REQUIRE(inB.ok);
   CHECK(sisterwise.outputText == inB.outputText);
+}
+
+TEST_CASE("kana transliterates to engine IPA") {
+  CHECK(kanaToIpa("バナナ") == "banana");
+  CHECK(kanaToIpa("ばなな") == "banana");
+  CHECK(kanaToIpa("コーヒー") == "koːçiː");
+  CHECK(kanaToIpa("キャベツ") == "kjabetsɯ");
+  CHECK(kanaToIpa("シャツ") == "ʃatsɯ");
+  CHECK(kanaToIpa("ラッパ") == "ɾappa");
+  CHECK(kanaToIpa("パン") == "pan");
+  CHECK(kanaToIpa("banana").empty());   // not kana
+  CHECK(kanaToIpa("バナナ漢").empty()); // mixed script
+}
+
+TEST_CASE("out-of-vocabulary words are borrowed and evolved, not replaced") {
+  const SimulationResult& r = japanese();
+  TranslationEngine tr(r);
+
+  // Gen 0: the loan passes through unchanged, takes the accusative particle,
+  // and both stages disclose the borrowing with one deduped warning.
+  TranslationResult now = tr.translate({0, 0}, {0, 0}, "私がバナナを食べる");
+  REQUIRE(now.ok);
+  CHECK(now.outputText.find("banana") != std::string::npos);
+  CHECK(now.outputText.find("bananao") != std::string::npos);  // + ACC を
+  CHECK(now.interlinear.find("バナナ") != std::string::npos);
+  REQUIRE(now.warnings.size() >= 1);
+  int loanWarnings = 0;
+  for (const std::string& w : now.warnings)
+    if (w.find("バナナ") != std::string::npos) ++loanWarnings;
+  CHECK(loanWarnings == 1);
+  CHECK(now.confidence < 1.0);
+
+  // The semantic graph carries the loan, and it survives JSON.
+  const SemanticNP* patient = argOf(now.semantics, SemanticRole::Patient);
+  REQUIRE(patient);
+  CHECK(patient->conceptId == 0);
+  CHECK(patient->loanGloss == "バナナ");
+  SemanticClause parsed;
+  std::string error;
+  REQUIRE(clauseFromJson(clauseToJson(now.semantics), parsed, error));
+  CHECK(parsed == now.semantics);
+
+  // Deep time: the recorded sound laws apply to the loan too, so the evolved
+  // form differs from the modern one — deterministically.
+  const LanguageId leaf = leafOf(r);
+  TranslationResult later =
+      tr.translate({0, 0}, {leaf, r.config.generations}, "私がバナナを食べる");
+  REQUIRE(later.ok);
+  CHECK(later.outputText != now.outputText);
+  TranslationResult again =
+      tr.translate({0, 0}, {leaf, r.config.generations}, "私がバナナを食べる");
+  CHECK(again.outputText == later.outputText);
+}
+
+TEST_CASE("English out-of-vocabulary words borrow via their spelling as IPA") {
+  const SimulationResult& r = english();
+  TranslationEngine tr(r);
+  TranslationResult out = tr.translate({0, 0}, {0, 0}, "the father sees a banana");
+  REQUIRE(out.ok);
+  CHECK(out.outputText.find("banana") != std::string::npos);
+  const SemanticNP* patient = argOf(out.semantics, SemanticRole::Patient);
+  REQUIRE(patient);
+  CHECK(patient->conceptId == 0);
+  CHECK(patient->definiteness == SDefiniteness::Indefinite);
+}
+
+TEST_CASE("a borrowed word never outruns the rules its lineage actually ran") {
+  // Rules die at a language split (children restart with no active rules), so
+  // an ancestor's rule may only reach the loan while that ancestor was still
+  // being simulated. Otherwise the loan would show changes no native word in
+  // the lineage ever received.
+  const SimulationResult& r = protoX();
+  TranslationEngine tr(r);
+  const LanguageId leaf = leafOf(r);
+  REQUIRE(leaf != 0);  // the tree really did branch
+
+  SemanticClause clause;
+  clause.predicate = kSee;
+  SemanticNP loan;
+  loan.role = SemanticRole::Patient;
+  loan.conceptId = 0;
+  loan.loanGloss = "banana";
+  loan.loanForm = *parseForm("banana");
+  clause.arguments = {{SemanticRole::Agent, kFather}, loan};
+
+  TranslationResult out = tr.realize(clause, {leaf, r.config.generations});
+  REQUIRE(out.ok);
+
+  // Every rule the trace applied must belong to a branch segment that was
+  // still running when it fired.
+  const TranslationStep* loanStep = nullptr;
+  for (const TranslationStep& s : out.steps)
+    if (s.stage == "loan") loanStep = &s;
+  REQUIRE(loanStep);
+  for (EventId id : r.eventsFor(leaf)) {
+    const EvolutionEvent& e = r.events[id];
+    if (e.type != EventType::SoundChange || e.rule == kNoRule) continue;
+    const LanguageNode* owner = r.node(e.language);
+    REQUIRE(owner);
+    const std::string tag = "gen " + std::to_string(owner->endGen);
+    // A rule can never be recorded as applying at or after its branch's end.
+    for (Generation g = owner->endGen; g <= r.config.generations; ++g) {
+      const std::string marker = "(gen " + std::to_string(g) + ")";
+      if (loanStep->detail.find(marker) != std::string::npos) {
+        // Only legal if some later branch still owns that generation.
+        const LanguageNode* deepest = r.node(leaf);
+        CHECK(g <= deepest->endGen);
+      }
+    }
+  }
+}
+
+TEST_CASE("AI-supplied loans survive stress marks and never vanish silently") {
+  const SimulationResult& r = japanese();
+  TranslationEngine tr(r);
+
+  // Suprasegmental marks the analyzer may emit despite instructions.
+  SemanticClause parsed;
+  std::string error;
+  REQUIRE(clauseFromJson(
+      R"({"predicate":23,"arguments":[{"role":"patient","concept":0,)"
+      R"("gloss":"banana","ipa":"ˈba.naˌna"}]})",
+      parsed, error));
+  REQUIRE(parsed.arguments.size() == 1);
+  CHECK(parsed.arguments[0].conceptId == 0);
+  CHECK(formToString(parsed.arguments[0].loanForm) == "banana");
+
+  TranslationResult out = tr.realize(parsed, {0, 0});
+  REQUIRE(out.ok);
+  CHECK(out.outputText.find("banana") != std::string::npos);
+
+  // An IPA the engine cannot parse at all keeps the gloss and is reported —
+  // the word is never dropped without the user hearing about it.
+  SemanticClause broken;
+  REQUIRE(clauseFromJson(
+      R"({"predicate":23,"arguments":[{"role":"patient","concept":0,)"
+      R"("gloss":"banana","ipa":"###"}]})",
+      broken, error));
+  REQUIRE(broken.arguments.size() == 1);
+  CHECK(broken.arguments[0].loanForm.empty());
+  CHECK(broken.arguments[0].loanGloss == "banana");
+
+  TranslationResult reported = tr.realize(broken, {0, 0});
+  REQUIRE(reported.ok);
+  CHECK(hasWarningContaining(reported, "banana"));
+  CHECK(reported.confidence < 1.0);
+}
+
+TEST_CASE("Japanese borrows only where a particle proves a noun") {
+  const SimulationResult& r = japanese();
+  TranslationEngine tr(r);
+
+  // With を, かじる's object is clearly nominal: borrow it.
+  TranslationResult noun = tr.analyze({0, 0}, "私がパンを食べる");
+  REQUIRE(noun.ok);
+  const SemanticNP* patient = argOf(noun.semantics, SemanticRole::Patient);
+  REQUIRE(patient);
+  CHECK(patient->conceptId == 0);
+  CHECK(patient->loanGloss == "パン");
+
+  // An unknown *verb* has no particle after it, so it is not silently turned
+  // into a noun; the failure names the word instead.
+  TranslationResult verb = tr.analyze({0, 0}, "私がパンをかじる");
+  CHECK_FALSE(verb.ok);
+  CHECK(verb.error.find("かじる") != std::string::npos);
+
+  // か is a question particle only at the end of a chunk, so it must not
+  // split かじる — and it still works sentence-finally.
+  TranslationResult question = tr.analyze({0, 0}, "父が水を飲むか");
+  REQUIRE(question.ok);
+  CHECK(question.semantics.type == SentenceType::Question);
 }
 
 TEST_CASE("the semantic graph round-trips through JSON") {

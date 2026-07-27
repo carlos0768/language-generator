@@ -1,7 +1,8 @@
 import Foundation
 import LangBridge
 
-/// The semantic graph, mirroring `lang::SemanticClause`.
+/// The semantic graph, mirroring `lang::SemanticClause`, plus the analyzer's
+/// own honesty fields (`unmapped`, `notes`) which the engine ignores.
 ///
 /// This is the *only* thing the AI is allowed to produce. The C++ engine
 /// remains the sole authority on what the target language actually says: it
@@ -10,9 +11,14 @@ import LangBridge
 struct SemanticClause: Codable, Equatable {
     struct Argument: Codable, Equatable {
         var role: String        // agent | patient | recipient | location
-        var concept: UInt32
+        var concept: UInt32     // 0 = loanword (gloss + ipa filled in)
         var number: String      // singular | plural
         var definiteness: String  // unspecified | definite | indefinite
+        /// Loanword fields (concept == 0): the original word and its IPA.
+        /// The engine borrows the word and runs the recorded sound-change
+        /// history over it. Empty for normal concepts.
+        var gloss: String
+        var ipa: String
     }
 
     var predicate: UInt32
@@ -20,6 +26,14 @@ struct SemanticClause: Codable, Equatable {
     var tense: String    // present | past | future
     var negated: Bool
     var type: String     // declarative | question | imperative
+
+    /// Input words that could be neither mapped to a concept nor borrowed
+    /// (e.g. an unknown verb). Surfaced to the user as warnings — never
+    /// silently replaced by a "close enough" concept.
+    var unmapped: [String]
+    /// One short sentence about interpretation choices (inferred subject,
+    /// nuance that cannot be represented), or empty.
+    var notes: String
 
     var json: String {
         let encoder = JSONEncoder()
@@ -58,50 +72,70 @@ struct SemanticParser {
         produce words in any target language — a separate engine generates the \
         output from the structure you return.
 
-        Rules:
-        - Choose `predicate` and every `concept` from the numbered inventory \
-          below. Never invent an id.
-        - If the sentence's meaning has no matching concept, choose the closest \
-          available one; the simulator's vocabulary is deliberately small.
-        - `role` describes the semantic relation, not the surface position: the \
-          agent is the doer even in a passive sentence.
+        Faithfulness rules (the user sees exactly what you decide):
+        - Choose `predicate` and every `concept` strictly from the numbered \
+          inventory below. NEVER substitute a different meaning for a word \
+          that is not in the inventory ("banana" must not become "fish").
+        - A NOUN that is not in the inventory becomes a loanword: use \
+          `concept` 0 and fill `gloss` with the original word and `ipa` with \
+          its pronunciation in IPA (plain segments, e.g. "banana", "koːçiː"; \
+          no stress marks or syllable dots). The simulator borrows the word \
+          and runs its sound-change history over it. For normal concepts, \
+          `gloss` and `ipa` are empty strings.
+        - A VERB or anything else outside the inventory cannot be borrowed: \
+          put the original word in `unmapped` and leave it out of the graph.
+        - Include only participants the sentence itself expresses. If the \
+          grammar forces you to infer one (e.g. a dropped Japanese subject), \
+          you may add it, but say so in `notes`.
+        - `definiteness` is "unspecified" unless the source sentence marks it \
+          with an article or demonstrative. Pronouns and proper names are \
+          always "unspecified" — they need no article.
+        - `role` describes the semantic relation, not the surface position: \
+          the agent is the doer even in a passive sentence.
         - `tense` is the time of the event; `type` is the speech act.
-        - Ignore modifiers (adjectives, adverbs, quantities): the representation \
-          has no slot for them.
+        - Nuances the representation cannot hold (desire "〜たい", politeness, \
+          aspect, modifiers) go in `notes` as one short Japanese sentence — \
+          do not bend the graph to approximate them.
+        - At most one argument per role.
 
         Concept inventory:
         \(conceptList)
         """
     }
 
+    // NOTE: the structured-output validator supports only a subset of JSON
+    // Schema — array/number constraints like maxItems/minimum/maximum are
+    // rejected with HTTP 400, so limits live in the prompt instead.
     private var schema: [String: Any] {
         [
             "type": "object",
             "additionalProperties": false,
-            "required": ["predicate", "arguments", "tense", "negated", "type"],
+            "required": ["predicate", "arguments", "tense", "negated", "type",
+                         "unmapped", "notes"],
             "properties": [
                 "predicate": [
                     "type": "integer",
                     "enum": verbIds,
                     "description": "Concept id of the event or state.",
                 ],
-                // NOTE: the structured-output validator supports only a
-                // subset of JSON Schema — array/number constraints like
-                // maxItems/minimum/maximum are rejected with HTTP 400, so
-                // limits live in the prompt and are clamped client-side.
                 "arguments": [
                     "type": "array",
                     "description": "The clause's arguments, at most one per role.",
                     "items": [
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["role", "concept", "number", "definiteness"],
+                        "required": ["role", "concept", "number", "definiteness",
+                                     "gloss", "ipa"],
                         "properties": [
                             "role": [
                                 "type": "string",
                                 "enum": ["agent", "patient", "recipient", "location"],
                             ],
-                            "concept": ["type": "integer", "enum": conceptIds],
+                            "concept": [
+                                "type": "integer",
+                                "enum": [0] + conceptIds,
+                                "description": "A concept id, or 0 for a loanword.",
+                            ],
                             "number": [
                                 "type": "string",
                                 "enum": ["singular", "plural"],
@@ -109,6 +143,14 @@ struct SemanticParser {
                             "definiteness": [
                                 "type": "string",
                                 "enum": ["unspecified", "definite", "indefinite"],
+                            ],
+                            "gloss": [
+                                "type": "string",
+                                "description": "Loanword only: the original word. Else empty.",
+                            ],
+                            "ipa": [
+                                "type": "string",
+                                "description": "Loanword only: plain IPA segments. Else empty.",
                             ],
                         ],
                     ],
@@ -118,6 +160,15 @@ struct SemanticParser {
                 "type": [
                     "type": "string",
                     "enum": ["declarative", "question", "imperative"],
+                ],
+                "unmapped": [
+                    "type": "array",
+                    "items": ["type": "string"],
+                    "description": "Source words with no matching concept, verbatim.",
+                ],
+                "notes": [
+                    "type": "string",
+                    "description": "One short Japanese sentence on interpretation choices, or empty.",
                 ],
             ],
         ]

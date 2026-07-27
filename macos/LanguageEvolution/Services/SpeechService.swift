@@ -1,14 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// How one utterance should be pronounced.
-///
-/// Anthropic's API has no speech endpoint — Claude cannot return audio. What
-/// it *can* do is decide how an invented language should sound, which is the
-/// part a fixed rule table does badly: which real-world voice comes closest to
-/// the evolved inventory, which IPA symbols to substitute for segments no
-/// synthesizer can articulate, where the stresses and pauses fall. The
-/// waveform itself is then rendered locally by `AVSpeechSynthesizer`.
+/// How one utterance should be pronounced by the *local* synthesizer — the
+/// no-network fallback used when the neural backends are off or unavailable.
 struct PronunciationPlan: Codable, Equatable {
     /// BCP-47 tag of the voice whose phonetics fit best, e.g. "ja-JP".
     var voiceLanguage: String
@@ -18,8 +12,6 @@ struct PronunciationPlan: Codable, Equatable {
     var rate: Double
     /// 0.5–2.0.
     var pitch: Double
-    /// Why this voice and these substitutions — shown in the UI.
-    var notes: String
 
     /// The offline plan: no network, no key, still speaks.
     static func local(ipa: String) -> PronunciationPlan {
@@ -30,13 +22,12 @@ struct PronunciationPlan: Codable, Equatable {
             voiceLanguage: IPANormalizer.bestVoiceLanguage(for: ipa),
             words: words,
             rate: 0.42,
-            pitch: 1.0,
-            notes: "ローカル規則（AIなし）で音を割り当てました。"
+            pitch: 1.0
         )
     }
 }
 
-/// Deterministic IPA handling used when the AI layer is off.
+/// Deterministic IPA handling for the local synthesizer.
 enum IPANormalizer {
     /// Engine symbols that system voices cannot articulate, mapped to the
     /// nearest thing they can.
@@ -89,22 +80,37 @@ enum IPANormalizer {
     }
 }
 
-/// Speaks translated sentences and writes them to disk.
+/// Plays translated sentences — either neural audio data (Azure/OpenAI) or
+/// the local AVSpeech synthesizer — and writes them to disk.
 @MainActor
 final class SpeechController: NSObject, ObservableObject {
     @Published private(set) var isSpeaking = false
     @Published var lastError: String?
 
     private let synthesizer = AVSpeechSynthesizer()
+    private var player: AVAudioPlayer?
 
     override init() {
         super.init()
         synthesizer.delegate = self
     }
 
-    static var availableVoiceLanguages: [String] {
-        Array(Set(AVSpeechSynthesisVoice.speechVoices().map { $0.language })).sorted()
+    // MARK: - Neural audio (Azure / OpenAI)
+
+    func play(data: Data) {
+        stop()
+        do {
+            let p = try AVAudioPlayer(data: data)
+            p.delegate = self
+            player = p
+            isSpeaking = p.play()
+            if !isSpeaking { lastError = "音声を再生できませんでした" }
+        } catch {
+            lastError = error.localizedDescription
+        }
     }
+
+    // MARK: - Local synthesis
 
     func speak(plan: PronunciationPlan) {
         stop()
@@ -117,10 +123,12 @@ final class SpeechController: NSObject, ObservableObject {
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
+        player?.stop()
+        player = nil
         isSpeaking = false
     }
 
-    /// Renders to an audio file instead of the speakers.
+    /// Renders the local synthesizer to an audio file instead of the speakers.
     func write(plan: PronunciationPlan, to url: URL) async throws {
         let utterance = Self.utterance(for: plan)
         var file: AVAudioFile?
@@ -195,64 +203,9 @@ extension SpeechController: AVSpeechSynthesizerDelegate {
     }
 }
 
-/// Asks Claude how the sentence should sound. Falls back to the local plan on
-/// any failure, so the speak button always does something.
-struct PronunciationPlanner {
-    let languageName: String
-    let inventoryDescription: String
-
-    private var systemPrompt: String {
-        """
-        You are a phonetician preparing an invented language for a \
-        text-to-speech voice. You are given the IPA of one sentence. Return a \
-        plan for pronouncing it.
-
-        - `voiceLanguage` is a BCP-47 tag of a real language whose phonetics \
-          come closest to this inventory, so the voice's phoneme set can carry \
-          the sentence. Prefer widely installed voices (en-US, ja-JP, it-IT, \
-          es-ES, fr-FR, de-DE, ru-RU, ko-KR, zh-CN, pt-BR).
-        - `words` repeats the sentence word by word in IPA, replacing any \
-          segment the chosen voice cannot articulate with its nearest \
-          equivalent, and keeping stress marks where they help. Do not add, \
-          drop or reorder words.
-        - `rate` (0–1) and `pitch` (0.5–2) should suit the language's rhythm.
-        - `notes` is one short sentence, in Japanese, explaining the choice.
-        """
-    }
-
-    private var schema: [String: Any] {
-        [
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["voiceLanguage", "words", "rate", "pitch", "notes"],
-            // Numeric bounds are unsupported by the structured-output
-            // validator; the ranges are stated in the prompt and clamped
-            // when the utterance is built.
-            "properties": [
-                "voiceLanguage": ["type": "string"],
-                "words": ["type": "array", "items": ["type": "string"]],
-                "rate": ["type": "number", "description": "0.0-1.0"],
-                "pitch": ["type": "number", "description": "0.5-2.0"],
-                "notes": ["type": "string"],
-            ],
-        ]
-    }
-
-    func plan(forIPA ipa: String, using client: ClaudeClient) async throws -> PronunciationPlan {
-        let prompt = """
-        Language: \(languageName)
-        Phoneme inventory: \(inventoryDescription)
-        Sentence (IPA): \(ipa)
-        """
-        var plan: PronunciationPlan = try await client.structured(
-            system: systemPrompt,
-            user: prompt,
-            schema: schema,
-            maxTokens: 1024
-        )
-        if plan.words.isEmpty {
-            plan.words = ipa.split(separator: " ").map(String.init)
-        }
-        return plan
+extension SpeechController: AVAudioPlayerDelegate {
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer,
+                                                 successfully flag: Bool) {
+        Task { @MainActor in self.isSpeaking = false }
     }
 }

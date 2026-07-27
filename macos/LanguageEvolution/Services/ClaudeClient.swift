@@ -44,7 +44,7 @@ struct ClaudeClient {
 
     /// Creates a client from the stored key, or nil if the user has not set one.
     static func fromKeychain(session: URLSession = .shared) -> ClaudeClient? {
-        guard let key = APIKeyStore.load() else { return nil }
+        guard let key = APIKeyStore.load(.claude) else { return nil }
         return ClaudeClient(apiKey: key, session: session)
     }
 
