@@ -9,6 +9,8 @@ add_library(lang_engine STATIC
   src/ProtoX.cpp
   src/SampleLanguages.cpp
   src/Translation.cpp
+  src/CoreVocabulary.cpp
+  src/JapaneseMorphology.cpp
 )
 
 target_include_directories(lang_engine

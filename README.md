@@ -66,6 +66,7 @@ causal links.
 
 ```
 engine/       C++20 simulation engine (CMake; no platform/UI code)
+tools/        vocabulary generator (JMdict + CMUdict + wordfreq)
 cli/          langevolve command-line tool
 tests/        doctest unit tests + CTest end-to-end gates
 benchmarks/   performance benchmark (PRD target: 10k words x 1k steps x 10 langs)
@@ -88,6 +89,12 @@ ctest --test-dir build            # unit tests + CLI end-to-end gates
 ```
 
 ### Bundled source languages
+
+Each source language carries **5,044 concepts** — the PRD's 40 core words,
+4 grammatical markers, and 5,000 generated conversational words with real
+pronunciations on both sides (JMdict readings converted to IPA for Japanese,
+CMUdict for English, procedural roots for Proto-X). See
+[docs/VOCABULARY.md](docs/VOCABULARY.md).
 
 Three source languages ship with the simulator, selectable in the app's
 config sheet or via `--builtin` on the CLI:
@@ -145,4 +152,6 @@ open Package.swift
   strategy, delta-based language storage, grammar–phonology coupling
 - [docs/ENGINE_API.md](docs/ENGINE_API.md) — embedding the engine
   (`EvolutionEngine::simulate`, queries, serialization)
+- [docs/VOCABULARY.md](docs/VOCABULARY.md) — where the 5,044 concepts come
+  from, Japanese inflection, and what happens outside the vocabulary
 - [docs/BUILD_MACOS.md](docs/BUILD_MACOS.md) — building the app on a Mac

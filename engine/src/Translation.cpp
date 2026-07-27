@@ -5,12 +5,14 @@
 #include <cctype>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
+#include "lang/CoreVocabulary.h"
 #include "lang/Phonemes.h"
 #include "lang/RuleApply.h"
 
@@ -326,46 +328,52 @@ PhonemicForm loanFormFor(const std::string& token) {
   return *parsed;
 }
 
+// Surface -> token lookup. With a conversational vocabulary of thousands of
+// words this is rebuilt per analysis, so both construction and longest-match
+// scanning are hashed rather than linear.
+struct StringHash {
+  using is_transparent = void;
+  std::size_t operator()(std::string_view s) const {
+    return std::hash<std::string_view>{}(s);
+  }
+};
+
 struct Dict {
-  // Longest-first list of (surface, token template).
-  std::vector<std::pair<std::string, Tok>> entries;
+  std::unordered_map<std::string, Tok, StringHash, std::equal_to<>> byKey;
+  std::vector<std::size_t> lengths;  // distinct key lengths, longest first
 
   void add(const std::string& key, Tok t) {
     if (key.empty()) return;
-    for (const auto& e : entries)
-      if (e.first == key) return;  // first definition wins: deterministic
     t.text = key;
-    entries.emplace_back(key, std::move(t));
+    byKey.emplace(key, std::move(t));  // first definition wins: deterministic
   }
 
   void sortLongestFirst() {
-    std::stable_sort(entries.begin(), entries.end(),
-                     [](const auto& a, const auto& b) {
-                       if (a.first.size() != b.first.size())
-                         return a.first.size() > b.first.size();
-                       return a.first < b.first;
-                     });
+    std::vector<std::size_t> seen;
+    for (const auto& [key, tok] : byKey) seen.push_back(key.size());
+    std::sort(seen.begin(), seen.end(), std::greater<>());
+    seen.erase(std::unique(seen.begin(), seen.end()), seen.end());
+    lengths = std::move(seen);
   }
 
-  const Tok* find(const std::string& key) const {
-    for (const auto& e : entries)
-      if (e.first == key) return &e.second;
-    return nullptr;
+  const Tok* find(std::string_view key) const {
+    auto it = byKey.find(key);
+    return it == byKey.end() ? nullptr : &it->second;
   }
 
   // Longest match starting at `pos`; returns byte length matched.
   std::size_t matchAt(const std::string& s, std::size_t pos,
                       const Tok** out) const {
-    for (const auto& e : entries) {
-      if (e.first.size() > s.size() - pos) continue;
+    const std::size_t avail = s.size() - pos;
+    for (std::size_t len : lengths) {
+      if (len > avail) continue;
+      const Tok* hit = find(std::string_view(s).substr(pos, len));
+      if (!hit) continue;
       // A chunk-final-only entry (the question particle か) must not split
       // words like かじる mid-chunk.
-      if (e.second.chunkFinalOnly && pos + e.first.size() != s.size())
-        continue;
-      if (s.compare(pos, e.first.size(), e.first) == 0) {
-        *out = &e.second;
-        return e.first.size();
-      }
+      if (hit->chunkFinalOnly && pos + len != s.size()) continue;
+      *out = hit;
+      return len;
     }
     return 0;
   }
@@ -443,42 +451,6 @@ const Irregular kEnglishIrregulars[] = {
     {"women", "woman", false, true},  {"children", "child", false, true},
     {"teeth", "tooth", false, true},  {"feet", "foot", false, true},
     {"fish", "fish", false, false},
-};
-
-// Japanese verb inflection for the bundled vocabulary. Japanese morphology is
-// far larger than this; anything outside the table is what the optional AI
-// analyzer is for (PRD 69).
-struct JaVerb {
-  const char* surface;
-  const char* base;
-  bool past;
-  bool negated;
-};
-
-const JaVerb kJapaneseVerbs[] = {
-    {"食べる", "食べる", false, false}, {"食べます", "食べる", false, false},
-    {"食べた", "食べる", true, false},  {"食べました", "食べる", true, false},
-    {"食べない", "食べる", false, true}, {"食べません", "食べる", false, true},
-    {"食べなかった", "食べる", true, true},
-    {"飲む", "飲む", false, false},     {"飲みます", "飲む", false, false},
-    {"飲んだ", "飲む", true, false},    {"飲みました", "飲む", true, false},
-    {"飲まない", "飲む", false, true},  {"飲みません", "飲む", false, true},
-    {"飲まなかった", "飲む", true, true},
-    {"見る", "見る", false, false},     {"見ます", "見る", false, false},
-    {"見た", "見る", true, false},      {"見ました", "見る", true, false},
-    {"見ない", "見る", false, true},    {"見ません", "見る", false, true},
-    {"寝る", "寝る", false, false},     {"寝た", "寝る", true, false},
-    {"寝ない", "寝る", false, true},
-    {"与える", "与える", false, false}, {"与えた", "与える", true, false},
-    {"与えない", "与える", false, true},
-    {"取る", "取る", false, false},     {"取った", "取る", true, false},
-    {"取らない", "取る", false, true},
-    {"知る", "知る", false, false},     {"知った", "知る", true, false},
-    {"知らない", "知る", false, true},
-    {"行く", "行く", false, false},     {"行った", "行く", true, false},
-    {"行かない", "行く", false, true},
-    {"来る", "来る", false, false},     {"来た", "来る", true, false},
-    {"来ない", "来る", false, true},
 };
 
 struct JaParticle {
@@ -644,6 +616,31 @@ const char* smallYVowel(std::uint32_t cp) {
   }
 }
 
+// Small ァ/ィ/ゥ/ェ/ォ, which loanwords use to write syllables Japanese has no
+// kana for: ファ, ティ, チェ, ウォ ...
+const char* smallVowel(std::uint32_t cp) {
+  if (cp >= 0x3041 && cp <= 0x3096) cp += 0x60;
+  switch (cp) {
+    case 0x30A1: return "a";
+    case 0x30A3: return "i";
+    case 0x30A5: return "ɯ";
+    case 0x30A7: return "e";
+    case 0x30A9: return "o";
+    default: return nullptr;
+  }
+}
+
+// Drops a syllable's final vowel, leaving its onset: フ(ɸɯ) -> ɸ, チ(tʃi) -> tʃ.
+std::string syllableOnset(const std::string& syllable) {
+  static const char* kVowels[] = {"a", "i", "ɯ", "e", "o"};
+  for (const char* v : kVowels) {
+    std::string vowel = v;
+    if (syllable.size() > vowel.size() && endsWith(syllable, vowel))
+      return syllable.substr(0, syllable.size() - vowel.size());
+  }
+  return syllable;
+}
+
 bool isSmallTsu(std::uint32_t cp) { return cp == 0x30C3 || cp == 0x3063; }
 bool isLongMark(std::uint32_t cp) { return cp == 0x30FC; }
 
@@ -674,6 +671,21 @@ std::string kanaToIpa(const std::string& text) {
     if (!syl) return {};  // not (convertible) kana
     std::string s = syl;
 
+    // Japanese writes long vowels as おう/うう/おお: こう is /koː/, not /koɯ/.
+    if ((cps[i] == 0x30A6 || cps[i] == 0x3046) &&                 // う
+        (endsWith(out, "o") || endsWith(out, "ɯ"))) {
+      out += "ː";
+      continue;
+    }
+    if ((cps[i] == 0x30AA || cps[i] == 0x304A) && endsWith(out, "o")) {  // お
+      out += "ː";
+      continue;
+    }
+    if ((cps[i] == 0x30A4 || cps[i] == 0x3044) && endsWith(out, "i")) {  // い
+      out += "ː";
+      continue;
+    }
+
     // Palatalized combination: consonant-i + small y-kana.
     if (i + 1 < cps.size()) {
       if (const char* v = smallYVowel(cps[i + 1])) {
@@ -685,8 +697,16 @@ std::string kanaToIpa(const std::string& text) {
           s = onset + (palatal ? "" : "j") + v;
           ++i;
         } else {
-          return {};
+          // デュ/テュ/フュ: a palatal glide on a syllable that is not -i.
+          s = syllableOnset(s) + "j" + v;
+          ++i;
         }
+      } else if (const char* sv = smallVowel(cps[i + 1])) {
+        // ファ/ティ/チェ/ウォ: keep the onset, take the small vowel. ウ has no
+        // onset of its own and behaves as /w/ here.
+        std::string onset = (s == "ɯ") ? "w" : syllableOnset(s);
+        s = onset + sv;
+        ++i;
       }
     }
 
@@ -801,6 +821,11 @@ std::string clauseToJson(const SemanticClause& clause) {
     a["concept"] = np.conceptId;
     a["number"] = numberKey(np.number);
     a["definiteness"] = definitenessKey(np.definiteness);
+    if (!np.modifiers.empty()) {
+      json mods = json::array();
+      for (MeaningId m : np.modifiers) mods.push_back(m);
+      a["modifiers"] = std::move(mods);
+    }
     if (np.conceptId == 0 &&
         (!np.loanForm.empty() || !np.loanGloss.empty())) {
       a["gloss"] = np.loanGloss;
@@ -865,6 +890,10 @@ bool clauseFromJson(const std::string& text, SemanticClause& out,
         // An unparseable pronunciation keeps the gloss: realization reports
         // the omission instead of silently dropping the word (PRD 31).
       }
+      if (a.contains("modifiers") && a["modifiers"].is_array()) {
+        for (const auto& m : a["modifiers"])
+          if (m.is_number_unsigned()) np.modifiers.push_back(m.get<MeaningId>());
+      }
       const std::string role = a.value("role", std::string("agent"));
       if (role == "patient") np.role = SemanticRole::Patient;
       else if (role == "recipient") np.role = SemanticRole::Recipient;
@@ -894,7 +923,7 @@ std::vector<TranslationEngine::ConceptInfo> TranslationEngine::conceptInventory(
   std::string error;
   if (!makeState(result_, state, s, error)) return out;
   for (const LexicalEntry& e : s.vocabulary()) {
-    if (e.meaning >= lang::concepts::kPastMarker) continue;  // markers
+    if (lang::concepts::isMarker(e.meaning)) continue;
     out.push_back({e.meaning, e.gloss, e.wordClass});
   }
   return out;
@@ -940,6 +969,10 @@ std::string describeClause(const SemanticClause& clause,
     } else {
       out += gloss(np.conceptId);
     }
+    for (MeaningId m : np.modifiers) {
+      out += ja ? "＋" : " + ";
+      out += gloss(m);
+    }
     if (np.number == SNumber::Plural) out += ja ? "(複数)" : " (plural)";
     if (np.definiteness == SDefiniteness::Definite)
       out += ja ? "(定)" : " (definite)";
@@ -960,16 +993,6 @@ namespace {
 Dict buildGlossDict(const StateView& s, bool japanese) {
   Dict d;
   if (japanese) {
-    for (const JaVerb& v : kJapaneseVerbs) {
-      const LexicalEntry* base = nullptr;
-      for (const LexicalEntry& e : s.vocabulary())
-        if (e.gloss == v.base) { base = &e; break; }
-      if (!base) continue;
-      Tok t = contentTok(base->meaning, base->wordClass);
-      t.past = v.past;
-      t.negated = v.negated;
-      d.add(v.surface, t);
-    }
     for (const JaParticle& p : kJapaneseParticles) {
       Tok t;
       t.known = true;
@@ -1001,7 +1024,20 @@ Dict buildGlossDict(const StateView& s, bool japanese) {
   }
 
   for (const LexicalEntry& e : s.vocabulary()) {
-    if (e.meaning >= lang::concepts::kPastMarker) continue;
+    if (lang::concepts::isMarker(e.meaning)) continue;
+    // Conjugated forms first: 食べました must resolve to 食べる, not to a
+    // shorter accidental match inside it.
+    if (japanese) {
+      const JaInflection infl = japaneseInflection(e.meaning);
+      if (infl != JaInflection::None) {
+        for (const JaForm& f : japaneseForms(e.gloss, infl)) {
+          Tok t = contentTok(e.meaning, e.wordClass);
+          t.past = f.past;
+          t.negated = f.negated;
+          d.add(f.surface, std::move(t));
+        }
+      }
+    }
     d.add(japanese ? e.gloss : lowerAscii(e.gloss),
           contentTok(e.meaning, e.wordClass));
   }
@@ -1014,7 +1050,7 @@ Dict buildGlossDict(const StateView& s, bool japanese) {
 Dict buildFormDict(const StateView& s) {
   Dict d;
   for (const LexicalEntry& e : s.vocabulary()) {
-    if (e.meaning >= lang::concepts::kPastMarker) continue;
+    if (lang::concepts::isMarker(e.meaning)) continue;
     std::string f = s.text(e.meaning);
     if (f.empty()) continue;
     d.add(f, contentTok(e.meaning, e.wordClass));
@@ -1256,12 +1292,14 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
   bool pendingRoleKnown = false;
   SemanticRole pendingRole = SemanticRole::Agent;
   SDefiniteness pendingDef = SDefiniteness::Unspecified;
+  std::vector<MeaningId> pendingModifiers;
 
   struct Pending {
     SemanticNP np;
     bool roleKnown = false;
   };
   std::vector<Pending> nps;
+  bool previousTokenMadeNp = false;
 
   for (std::size_t ti = 0; ti < toks.size(); ++ti) {
     const Tok& t = toks[ti];
@@ -1279,6 +1317,8 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
         p.np.conceptId = 0;
         p.np.loanForm = t.loanForm;
         p.np.loanGloss = t.loanGloss;
+        p.np.modifiers = std::move(pendingModifiers);
+        pendingModifiers.clear();
         p.np.definiteness = pendingDef;
         pendingDef = SDefiniteness::Unspecified;
         if (pendingRoleKnown) {
@@ -1287,10 +1327,12 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
           pendingRoleKnown = false;
         }
         nps.push_back(std::move(p));
+        previousTokenMadeNp = true;
       } else if (!t.text.empty()) {
         warnings.push_back((japanese ? "未知の語: " : "unrecognized word: ") +
                            t.text);
       }
+      previousTokenMadeNp = false;
       continue;
     }
     if (t.question) clause.type = SentenceType::Question;
@@ -1301,7 +1343,12 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
     if (t.isFunction) {
       if (t.attachesLeft) {
         // Japanese particles and たち modify the phrase just built.
-        if (!nps.empty()) {
+        if (!previousTokenMadeNp) {
+          warnings.push_back(
+              japanese ? "助詞「" + t.text + "」が係る名詞がありません"
+                       : "particle \"" + t.text +
+                             "\" has no noun phrase to attach to");
+        } else if (!nps.empty()) {
           if (t.roleKnown) {
             nps.back().np.role = t.role;
             nps.back().roleKnown = true;
@@ -1328,19 +1375,28 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
       }
       clause.predicate = t.meaning;
       haveVerb = true;
+      previousTokenMadeNp = false;
       continue;
     }
-    if (t.wordClass == WordClass::Adjective ||
-        t.wordClass == WordClass::Adverb) {
+    if (t.wordClass == WordClass::Adjective) {
+      // Both languages put the adjective before its noun; hold it until the
+      // phrase arrives.
+      pendingModifiers.push_back(t.meaning);
+      previousTokenMadeNp = false;
+      continue;
+    }
+    if (t.wordClass == WordClass::Adverb) {
       warnings.push_back(
-          japanese ? "修飾語はこの意味グラフでは表現されません: " + t.text
-                   : "modifiers are not represented in the semantic graph: " +
+          japanese ? "副詞はこの意味グラフでは表現されません: " + t.text
+                   : "adverbs are not represented in the semantic graph: " +
                          t.text);
       continue;
     }
 
     Pending p;
     p.np.conceptId = t.meaning;
+    p.np.modifiers = std::move(pendingModifiers);
+    pendingModifiers.clear();
     if (t.plural) p.np.number = SNumber::Plural;
     p.np.definiteness =
         t.definiteness != SDefiniteness::Unspecified ? t.definiteness : pendingDef;
@@ -1354,8 +1410,14 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
       pendingRoleKnown = false;
     }
     nps.push_back(std::move(p));
+    previousTokenMadeNp = true;
   }
 
+  if (!pendingModifiers.empty()) {
+    warnings.push_back(japanese
+                           ? "修飾語が係る名詞がありません"
+                           : "a modifier has no noun phrase to attach to");
+  }
   if (sawQuestion) clause.type = SentenceType::Question;
 
   // Unmarked phrases take the next free role in the language's canonical
@@ -1389,7 +1451,7 @@ TranslationResult TranslationEngine::analyze(LanguageStateId source,
   // the glosses tells us which analyzer applies.
   bool japaneseGlosses = false;
   for (const LexicalEntry& e : s.vocabulary()) {
-    if (e.meaning >= lang::concepts::kPastMarker) continue;
+    if (lang::concepts::isMarker(e.meaning)) continue;
     japaneseGlosses = !isAsciiOnly(e.gloss);
     break;
   }
@@ -1605,6 +1667,20 @@ TranslationResult TranslationEngine::realize(const SemanticClause& clause,
                : "no indefinite article exists at this generation, so "
                  "indefiniteness is not expressed");
       }
+    }
+
+    for (MeaningId m : np.modifiers) {
+      const std::string modifier = t.text(m);
+      if (modifier.empty()) {
+        r.warnings.push_back(
+            ja ? "修飾語 " + conceptGloss(m) + " はこの世代の語彙にありません"
+               : "modifier \"" + conceptGloss(m) +
+                     "\" has no form in this language at this generation");
+        continue;
+      }
+      pieces.push_back({modifier, conceptGloss(m)});
+      if (!lexicalTrace.empty()) lexicalTrace += ", ";
+      lexicalTrace += conceptGloss(m) + " -> " + modifier;
     }
 
     std::string word = stem;

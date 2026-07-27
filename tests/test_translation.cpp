@@ -363,15 +363,15 @@ TEST_CASE("out-of-vocabulary words are borrowed and evolved, not replaced") {
 
   // Gen 0: the loan passes through unchanged, takes the accusative particle,
   // and both stages disclose the borrowing with one deduped warning.
-  TranslationResult now = tr.translate({0, 0}, {0, 0}, "私がバナナを食べる");
+  TranslationResult now = tr.translate({0, 0}, {0, 0}, "私がヌプチェを食べる");
   REQUIRE(now.ok);
-  CHECK(now.outputText.find("banana") != std::string::npos);
-  CHECK(now.outputText.find("bananao") != std::string::npos);  // + ACC を
-  CHECK(now.interlinear.find("バナナ") != std::string::npos);
+  CHECK(now.outputText.find("nɯpɯtʃe") != std::string::npos);
+  CHECK(now.outputText.find("nɯpɯtʃeo") != std::string::npos);  // + ACC を
+  CHECK(now.interlinear.find("ヌプチェ") != std::string::npos);
   REQUIRE(now.warnings.size() >= 1);
   int loanWarnings = 0;
   for (const std::string& w : now.warnings)
-    if (w.find("バナナ") != std::string::npos) ++loanWarnings;
+    if (w.find("ヌプチェ") != std::string::npos) ++loanWarnings;
   CHECK(loanWarnings == 1);
   CHECK(now.confidence < 1.0);
 
@@ -379,7 +379,7 @@ TEST_CASE("out-of-vocabulary words are borrowed and evolved, not replaced") {
   const SemanticNP* patient = argOf(now.semantics, SemanticRole::Patient);
   REQUIRE(patient);
   CHECK(patient->conceptId == 0);
-  CHECK(patient->loanGloss == "バナナ");
+  CHECK(patient->loanGloss == "ヌプチェ");
   SemanticClause parsed;
   std::string error;
   REQUIRE(clauseFromJson(clauseToJson(now.semantics), parsed, error));
@@ -389,20 +389,20 @@ TEST_CASE("out-of-vocabulary words are borrowed and evolved, not replaced") {
   // form differs from the modern one — deterministically.
   const LanguageId leaf = leafOf(r);
   TranslationResult later =
-      tr.translate({0, 0}, {leaf, r.config.generations}, "私がバナナを食べる");
+      tr.translate({0, 0}, {leaf, r.config.generations}, "私がヌプチェを食べる");
   REQUIRE(later.ok);
   CHECK(later.outputText != now.outputText);
   TranslationResult again =
-      tr.translate({0, 0}, {leaf, r.config.generations}, "私がバナナを食べる");
+      tr.translate({0, 0}, {leaf, r.config.generations}, "私がヌプチェを食べる");
   CHECK(again.outputText == later.outputText);
 }
 
 TEST_CASE("English out-of-vocabulary words borrow via their spelling as IPA") {
   const SimulationResult& r = english();
   TranslationEngine tr(r);
-  TranslationResult out = tr.translate({0, 0}, {0, 0}, "the father sees a banana");
+  TranslationResult out = tr.translate({0, 0}, {0, 0}, "the father sees a zorblat");
   REQUIRE(out.ok);
-  CHECK(out.outputText.find("banana") != std::string::npos);
+  CHECK(out.outputText.find("zorblat") != std::string::npos);
   const SemanticNP* patient = argOf(out.semantics, SemanticRole::Patient);
   REQUIRE(patient);
   CHECK(patient->conceptId == 0);
@@ -496,16 +496,16 @@ TEST_CASE("Japanese borrows only where a particle proves a noun") {
   TranslationEngine tr(r);
 
   // With を, かじる's object is clearly nominal: borrow it.
-  TranslationResult noun = tr.analyze({0, 0}, "私がパンを食べる");
+  TranslationResult noun = tr.analyze({0, 0}, "私がヌプチェを食べる");
   REQUIRE(noun.ok);
   const SemanticNP* patient = argOf(noun.semantics, SemanticRole::Patient);
   REQUIRE(patient);
   CHECK(patient->conceptId == 0);
-  CHECK(patient->loanGloss == "パン");
+  CHECK(patient->loanGloss == "ヌプチェ");
 
   // An unknown *verb* has no particle after it, so it is not silently turned
   // into a noun; the failure names the word instead.
-  TranslationResult verb = tr.analyze({0, 0}, "私がパンをかじる");
+  TranslationResult verb = tr.analyze({0, 0}, "私がヌプチェをかじる");
   CHECK_FALSE(verb.ok);
   CHECK(verb.error.find("かじる") != std::string::npos);
 
@@ -514,6 +514,68 @@ TEST_CASE("Japanese borrows only where a particle proves a noun") {
   TranslationResult question = tr.analyze({0, 0}, "父が水を飲むか");
   REQUIRE(question.ok);
   CHECK(question.semantics.type == SentenceType::Question);
+}
+
+TEST_CASE("adjectives ride on the noun and evolve with it") {
+  const SimulationResult& r = japanese();
+  TranslationEngine tr(r);
+
+  TranslationResult now = tr.analyze({0, 0}, "私が冷たい水を飲んだ");
+  REQUIRE(now.ok);
+  const SemanticNP* patient = argOf(now.semantics, SemanticRole::Patient);
+  REQUIRE(patient);
+  CHECK(patient->conceptId == kWater);
+  REQUIRE(patient->modifiers.size() == 1);
+  const MeaningId cold = patient->modifiers.front();
+
+  // The modifier is realized as its own word, before the noun.
+  TranslationResult out = tr.realize(now.semantics, {0, 0});
+  REQUIRE(out.ok);
+  const std::string coldForm = formToString(r.formAt(0, cold, 0));
+  const std::string waterForm = formToString(r.formAt(0, kWater, 0));
+  REQUIRE(!coldForm.empty());
+  CHECK(out.outputText.find(coldForm) < out.outputText.find(waterForm));
+
+  // It is a lexeme like any other, so it changes with the language.
+  const LanguageId leaf = leafOf(r);
+  TranslationResult later = tr.realize(now.semantics, {leaf, r.config.generations});
+  REQUIRE(later.ok);
+  CHECK(later.outputText != out.outputText);
+
+  // ... and survives the JSON contract with the AI layer.
+  SemanticClause parsed;
+  std::string error;
+  REQUIRE(clauseFromJson(clauseToJson(now.semantics), parsed, error));
+  CHECK(parsed == now.semantics);
+}
+
+TEST_CASE("a particle after an unknown word does not re-role the phrase") {
+  TranslationEngine tr(japanese());
+  // 猫 is known, ヌプチェ is not; を must not reach past it and turn 犬 into
+  // the patient.
+  TranslationResult out = tr.analyze({0, 0}, "犬がヌプチェを見た");
+  REQUIRE(out.ok);
+  const SemanticNP* agent = argOf(out.semantics, SemanticRole::Agent);
+  REQUIRE(agent);
+  CHECK(agent->conceptId == 13);  // 犬 keeps the nominative it was given
+}
+
+TEST_CASE("the conversational vocabulary is present and pronounceable") {
+  const SimulationResult& r = japanese();
+  CHECK(r.source.lexicon.size() > 5000);
+  for (const LexicalEntry& e : r.source.lexicon.entries()) {
+    CHECK_FALSE(e.form.empty());
+    CHECK_FALSE(e.gloss.empty());
+  }
+  // Everyday words a conversation needs, with their real readings.
+  TranslationEngine tr(r);
+  TranslationResult out =
+      tr.translate({0, 0}, {0, 0}, "友達が車で駅に行きました");
+  REQUIRE(out.ok);
+  CHECK(out.outputText.find("tomodatʃi") != std::string::npos);
+  CHECK(out.outputText.find("kɯɾɯma") != std::string::npos);
+  CHECK(out.outputText.find("eki") != std::string::npos);
+  CHECK(out.semantics.tense == STense::Past);
 }
 
 TEST_CASE("the semantic graph round-trips through JSON") {
@@ -556,7 +618,7 @@ TEST_CASE("the concept inventory excludes grammatical markers") {
   TranslationEngine tr(japanese());
   auto inventory = tr.conceptInventory({0, 0});
   CHECK(inventory.size() >= 40);
-  for (const auto& c : inventory) CHECK(c.id < concepts::kPastMarker);
+  for (const auto& c : inventory) CHECK_FALSE(concepts::isMarker(c.id));
   const bool hasWater =
       std::any_of(inventory.begin(), inventory.end(),
                   [](const auto& c) { return c.id == kWater; });

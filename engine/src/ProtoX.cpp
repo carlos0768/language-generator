@@ -2,7 +2,12 @@
 
 #include <stdexcept>
 
+#include <set>
+#include <string>
+
+#include "lang/CoreVocabulary.h"
 #include "lang/Phonemes.h"
+#include "lang/Rng.h"
 
 namespace lang {
 namespace {
@@ -25,6 +30,56 @@ void addWord(Language& l, MeaningId id, const char* gloss, const char* form,
   e.declensionClass = decl;
   e.gender = gender;
   l.lexicon.add(std::move(e));
+}
+
+// Proto-X is a fictional language, so its share of the conversational
+// vocabulary is generated rather than transcribed: a deterministic root per
+// concept id, built from Proto-X's own phonotactics (the hand-written words
+// above are the model). Same id -> same root, always.
+PhonemicForm protoRoot(MeaningId id, std::set<std::string>& taken) {
+  static const char* kOnsets[] = {"p", "t", "k", "b", "d", "g", "m", "n", "s",
+                                  "w", "j", "r", "l", "f", "pr", "tr", "kr",
+                                  "br", "dr", "gn", "sw", "gw", "kw", "st",
+                                  "sp", "wr", "pl", "kl", ""};
+  static const char* kNuclei[] = {"a", "e", "i", "o", "u"};
+  static const char* kCodas[] = {"", "", "", "s", "n", "r", "l", "m", "t", "k"};
+
+  for (std::uint64_t salt = 0; salt < 64; ++salt) {
+    Rng rng(Rng::mix(id, salt, 0x9E3779B97F4A7C15ULL));
+    const int syllables = 2 + (rng.below(10) < 2 ? 1 : 0);
+    std::string text;
+    for (int i = 0; i < syllables; ++i) {
+      text += kOnsets[rng.below(std::size(kOnsets))];
+      text += kNuclei[rng.below(std::size(kNuclei))];
+      // Only the last syllable may close, keeping roots pronounceable.
+      if (i + 1 == syllables) text += kCodas[rng.below(std::size(kCodas))];
+    }
+    if (text.size() < 3) continue;
+    if (!taken.insert(text).second) continue;  // keep every root distinct
+    if (auto form = parseForm(text)) return *form;
+    taken.erase(text);
+  }
+  return {};
+}
+
+void addCoreVocabulary(Language& l) {
+  std::set<std::string> taken;
+  for (const LexicalEntry& e : l.lexicon.entries())
+    taken.insert(formToString(e.form));
+  for (const ConceptRow& c : coreVocabulary()) {
+    PhonemicForm form = protoRoot(c.id, taken);
+    if (form.empty()) continue;
+    LexicalEntry e;
+    e.meaning = c.id;
+    e.gloss = c.en;
+    e.form = std::move(form);
+    e.wordClass = c.wordClass;
+    e.frequency = c.frequency;
+    // Consonant stems take the first declension, vowel stems the second.
+    e.declensionClass = isVowel(e.form.back()) ? 1 : 0;
+    e.gender = static_cast<std::uint8_t>(c.id % 3);
+    l.lexicon.add(std::move(e));
+  }
 }
 
 }  // namespace
@@ -82,6 +137,8 @@ Language buildProtoX() {
   addWord(l, concepts::kPluralMarker, "PL", "es", WordClass::Particle, 0.99f);
   addWord(l, concepts::kNegationMarker, "NEG", "ne", WordClass::Particle,
           0.99f);
+
+  addCoreVocabulary(l);
 
   // --- Grammar (PRD 2: SOV, 6 cases, no articles, 3 genders). ---
   Grammar& g = l.grammar;
