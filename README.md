@@ -56,9 +56,11 @@ causal links.
 - **Translation through meaning** — sentences are analyzed into a semantic
   graph and re-generated in any language of the tree *at any generation*,
   with the grammar and vocabulary of that moment; see
-  [docs/TRANSLATION.md](docs/TRANSLATION.md). An optional Claude-powered
-  layer parses arbitrary sentences and plans natural-sounding speech; with
-  AI off everything runs locally.
+  [docs/TRANSLATION.md](docs/TRANSLATION.md). Words the language lacks are
+  borrowed and evolved through the recorded sound laws (バナナ → bãnə̃n), not
+  substituted. An optional Claude-powered layer parses arbitrary sentences,
+  and neural TTS speaks the results from their IPA (Azure phoneme-driven,
+  OpenAI fallback); with AI off everything runs locally.
 
 ## Repository layout
 

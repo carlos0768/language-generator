@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include "lang/Phonemes.h"
+#include "lang/RuleApply.h"
 
 namespace lang {
 
@@ -307,7 +308,23 @@ struct Tok {
   bool roleKnown = false;
   SemanticRole role = SemanticRole::Agent;
   bool attachesLeft = false;  // particle: applies to the preceding phrase
+  bool chunkFinalOnly = false;  // e.g. the question particle か
+
+  // Out-of-inventory word usable as a borrowed noun (kana or IPA input).
+  PhonemicForm loanForm;
+  std::string loanGloss;
 };
+
+// Reads an unknown token as a potential loanword: kana is transliterated,
+// anything else must already parse as IPA. Empty form = not borrowable.
+PhonemicForm loanFormFor(const std::string& token) {
+  std::string ipa = kanaToIpa(token);
+  if (ipa.empty() && isAsciiOnly(token)) ipa = token;
+  if (ipa.empty()) return {};
+  auto parsed = parseForm(ipa);
+  if (!parsed || parsed->size() < 2) return {};  // single segments: too noisy
+  return *parsed;
+}
 
 struct Dict {
   // Longest-first list of (surface, token template).
@@ -341,6 +358,10 @@ struct Dict {
                       const Tok** out) const {
     for (const auto& e : entries) {
       if (e.first.size() > s.size() - pos) continue;
+      // A chunk-final-only entry (the question particle か) must not split
+      // words like かじる mid-chunk.
+      if (e.second.chunkFinalOnly && pos + e.first.size() != s.size())
+        continue;
       if (s.compare(pos, e.first.size(), e.first) == 0) {
         *out = &e.second;
         return e.first.size();
@@ -525,6 +546,14 @@ void canonicalize(SemanticClause& c) {
                    });
 }
 
+// Shared between analysis and realization so the combined translate() result
+// dedupes it to one line.
+std::string loanWarning(const std::string& gloss, bool ja) {
+  return ja ? "「" + gloss + "」は語彙にないため、借用語として音韻史を適用します"
+            : "\"" + gloss + "\" is not in the vocabulary, so it is borrowed "
+                  "and evolved through the recorded sound changes";
+}
+
 void addStep(TranslationResult& r, const char* stage, std::string detail) {
   r.steps.push_back({stage, std::move(detail)});
 }
@@ -547,6 +576,218 @@ void score(TranslationResult& r) {
 
 // ------------------------------------------------------------------ json ---
 
+// ------------------------------------------------------------------ kana ---
+
+namespace {
+
+// Base syllables, indexed by katakana codepoint minus U+30A1. Hiragana is the
+// same table shifted down by 0x60. Empty entries are unsupported.
+const char* kanaSyllable(std::uint32_t cp) {
+  if (cp >= 0x3041 && cp <= 0x3096) cp += 0x60;  // hiragana -> katakana
+  switch (cp) {
+    case 0x30A2: return "a";   case 0x30A4: return "i";
+    case 0x30A6: return "ɯ";   case 0x30A8: return "e";
+    case 0x30AA: return "o";
+    case 0x30AB: return "ka";  case 0x30AD: return "ki";
+    case 0x30AF: return "kɯ";  case 0x30B1: return "ke";
+    case 0x30B3: return "ko";
+    case 0x30AC: return "ga";  case 0x30AE: return "gi";
+    case 0x30B0: return "gɯ";  case 0x30B2: return "ge";
+    case 0x30B4: return "go";
+    case 0x30B5: return "sa";  case 0x30B7: return "ʃi";
+    case 0x30B9: return "sɯ";  case 0x30BB: return "se";
+    case 0x30BD: return "so";
+    case 0x30B6: return "za";  case 0x30B8: return "dʒi";
+    case 0x30BA: return "zɯ";  case 0x30BC: return "ze";
+    case 0x30BE: return "zo";
+    case 0x30BF: return "ta";  case 0x30C1: return "tʃi";
+    case 0x30C4: return "tsɯ"; case 0x30C6: return "te";
+    case 0x30C8: return "to";
+    case 0x30C0: return "da";  case 0x30C2: return "dʒi";
+    case 0x30C5: return "zɯ";  case 0x30C7: return "de";
+    case 0x30C9: return "do";
+    case 0x30CA: return "na";  case 0x30CB: return "ni";
+    case 0x30CC: return "nɯ";  case 0x30CD: return "ne";
+    case 0x30CE: return "no";
+    case 0x30CF: return "ha";  case 0x30D2: return "çi";
+    case 0x30D5: return "ɸɯ";  case 0x30D8: return "he";
+    case 0x30DB: return "ho";
+    case 0x30D0: return "ba";  case 0x30D3: return "bi";
+    case 0x30D6: return "bɯ";  case 0x30D9: return "be";
+    case 0x30DC: return "bo";
+    case 0x30D1: return "pa";  case 0x30D4: return "pi";
+    case 0x30D7: return "pɯ";  case 0x30DA: return "pe";
+    case 0x30DD: return "po";
+    case 0x30DE: return "ma";  case 0x30DF: return "mi";
+    case 0x30E0: return "mɯ";  case 0x30E1: return "me";
+    case 0x30E2: return "mo";
+    case 0x30E4: return "ja";  case 0x30E6: return "jɯ";
+    case 0x30E8: return "jo";
+    case 0x30E9: return "ɾa";  case 0x30EA: return "ɾi";
+    case 0x30EB: return "ɾɯ";  case 0x30EC: return "ɾe";
+    case 0x30ED: return "ɾo";
+    case 0x30EF: return "wa";  case 0x30F2: return "o";
+    case 0x30F3: return "n";
+    case 0x30F4: return "bɯ";  // ヴ approximated
+    default: return nullptr;
+  }
+}
+
+// Small ャ/ュ/ョ vowel.
+const char* smallYVowel(std::uint32_t cp) {
+  if (cp >= 0x3041 && cp <= 0x3096) cp += 0x60;
+  switch (cp) {
+    case 0x30E3: return "a";
+    case 0x30E5: return "ɯ";
+    case 0x30E7: return "o";
+    default: return nullptr;
+  }
+}
+
+bool isSmallTsu(std::uint32_t cp) { return cp == 0x30C3 || cp == 0x3063; }
+bool isLongMark(std::uint32_t cp) { return cp == 0x30FC; }
+
+}  // namespace
+
+std::string kanaToIpa(const std::string& text) {
+  // Decode to codepoints first.
+  std::vector<std::uint32_t> cps;
+  for (std::size_t i = 0; i < text.size();) {
+    std::size_t n = utf8Len(static_cast<unsigned char>(text[i]));
+    cps.push_back(utf8At(text, i, n));
+    i += n;
+  }
+
+  std::string out;
+  bool geminate = false;
+  for (std::size_t i = 0; i < cps.size(); ++i) {
+    if (isSmallTsu(cps[i])) {
+      geminate = true;
+      continue;
+    }
+    if (isLongMark(cps[i])) {
+      if (out.empty()) return {};
+      out += "ː";
+      continue;
+    }
+    const char* syl = kanaSyllable(cps[i]);
+    if (!syl) return {};  // not (convertible) kana
+    std::string s = syl;
+
+    // Palatalized combination: consonant-i + small y-kana.
+    if (i + 1 < cps.size()) {
+      if (const char* v = smallYVowel(cps[i + 1])) {
+        if (s.size() >= 2 && s.compare(s.size() - 1, 1, "i") == 0) {
+          std::string onset = s.substr(0, s.size() - 1);
+          // ʃ/tʃ/dʒ/ç are already palatal: no extra j.
+          bool palatal = onset == "ʃ" || onset == "tʃ" || onset == "dʒ" ||
+                         onset == "ç";
+          s = onset + (palatal ? "" : "j") + v;
+          ++i;
+        } else {
+          return {};
+        }
+      }
+    }
+
+    if (geminate) {
+      // Double the first consonant of this syllable (skip before vowels).
+      std::size_t firstChar = utf8Len(static_cast<unsigned char>(s[0]));
+      std::string first = s.substr(0, firstChar);
+      if (first != "a" && first != "i" && first != "e" && first != "o" &&
+          first != "ɯ") {
+        out += first;
+      }
+      geminate = false;
+    }
+    out += s;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ loans ---
+
+namespace {
+
+// One recorded change of a nativized loanword.
+struct LoanStep {
+  Generation gen = 0;
+  RuleId rule = kNoRule;
+  PhonemicForm result;
+};
+
+// Evolves an out-of-inventory word through the sound-change history recorded
+// for `state`'s lineage — the same rules, in adoption order, that shaped the
+// rest of the vocabulary. This is a fresh simulation of just this word: the
+// existing project is left untouched, and the result is deterministic.
+std::vector<LoanStep> nativizeLoan(const SimulationResult& r,
+                                   const PhonemicForm& form, float frequency,
+                                   LanguageStateId state) {
+  // A loanword's position on each rule's S-curve, from its frequency: the
+  // engine ranks eligible words by frequency, so 1-f is the deterministic
+  // stand-in for that rank.
+  const double threshold =
+      std::max(0.0, std::min(1.0, 1.0 - static_cast<double>(frequency)));
+
+  struct Adoption {
+    Generation gen;
+    RuleId rule;
+  };
+  std::vector<Adoption> adoptions;
+
+  for (EventId id : r.eventsFor(state.language)) {
+    const EvolutionEvent& e = r.events[id];
+    if (e.type != EventType::SoundChange || e.rule == kNoRule ||
+        e.rule >= r.rules.size()) {
+      continue;
+    }
+    const SoundChangeRule& rule = r.rules[e.rule];
+    if (rule.startGen > state.generation) continue;
+
+    // Rules retire at the END of the endGen step (after adoption), so the
+    // last adopting generation is endGen itself. They also die at language
+    // splits (children restart with no active rules), so an ancestor's rule
+    // stops at the ancestor's last simulated step, endGen - 1. Adoption is
+    // monotone, so check the cap first.
+    Generation cap = std::min(
+        state.generation, rule.endGen > 0 ? rule.endGen : state.generation);
+    if (const LanguageNode* owner = r.node(e.language)) {
+      if (owner->endGen > 0) cap = std::min(cap, owner->endGen - 1);
+    }
+    if (cap < rule.startGen) continue;
+    if (rule.diffusion.adoptionAt(cap - rule.startGen) < threshold) continue;
+
+    Generation lo = rule.startGen, hi = cap;
+    while (lo < hi) {  // first generation the S-curve reaches the threshold
+      Generation mid = lo + (hi - lo) / 2;
+      if (rule.diffusion.adoptionAt(mid - rule.startGen) >= threshold) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    adoptions.push_back({lo, e.rule});
+  }
+
+  std::stable_sort(adoptions.begin(), adoptions.end(),
+                   [](const Adoption& a, const Adoption& b) {
+                     if (a.gen != b.gen) return a.gen < b.gen;
+                     return a.rule < b.rule;
+                   });
+
+  std::vector<LoanStep> steps;
+  PhonemicForm cur = form;
+  for (const Adoption& a : adoptions) {
+    RuleApplication app = applyRule(cur, r.rules[a.rule]);
+    if (!app.changed) continue;  // bled by an earlier change
+    cur = app.result;
+    steps.push_back({a.gen, a.rule, cur});
+  }
+  return steps;
+}
+
+}  // namespace
+
 std::string clauseToJson(const SemanticClause& clause) {
   json j;
   j["predicate"] = clause.predicate;
@@ -560,6 +801,11 @@ std::string clauseToJson(const SemanticClause& clause) {
     a["concept"] = np.conceptId;
     a["number"] = numberKey(np.number);
     a["definiteness"] = definitenessKey(np.definiteness);
+    if (np.conceptId == 0 &&
+        (!np.loanForm.empty() || !np.loanGloss.empty())) {
+      a["gloss"] = np.loanGloss;
+      a["ipa"] = np.loanForm.empty() ? "" : formToString(np.loanForm);
+    }
     args.push_back(std::move(a));
   }
   j["arguments"] = std::move(args);
@@ -597,6 +843,28 @@ bool clauseFromJson(const std::string& text, SemanticClause& out,
       if (!a.is_object() || !a.contains("concept")) continue;
       SemanticNP np;
       np.conceptId = a["concept"].get<MeaningId>();
+      if (np.conceptId == 0) {
+        // A loanword: needs a pronunciation the engine can parse. Suprasegmental
+        // marks the analyzer may emit despite instructions are stripped first.
+        np.loanGloss = a.value("gloss", std::string());
+        std::string ipa = a.value("ipa", std::string());
+        static const char* kStrip[] = {"\u02C8", "\u02CC", ".", "/", "[", "]",
+                                       " ", "\u2011", "-"};
+        for (const char* mark : kStrip) {
+          std::string m = mark;
+          for (std::size_t pos = ipa.find(m); pos != std::string::npos;
+               pos = ipa.find(m, pos)) {
+            ipa.erase(pos, m.size());
+          }
+        }
+        if (auto parsed = parseForm(ipa); parsed && !parsed->empty()) {
+          np.loanForm = *parsed;
+        } else if (np.loanGloss.empty()) {
+          continue;  // nothing to even report
+        }
+        // An unparseable pronunciation keeps the gloss: realization reports
+        // the omission instead of silently dropping the word (PRD 31).
+      }
       const std::string role = a.value("role", std::string("agent"));
       if (role == "patient") np.role = SemanticRole::Patient;
       else if (role == "recipient") np.role = SemanticRole::Recipient;
@@ -666,7 +934,12 @@ std::string describeClause(const SemanticClause& clause,
     out += ja ? " / " : "; ";
     out += roleLabel(np.role);
     out += ": ";
-    out += gloss(np.conceptId);
+    if (np.conceptId == 0 && !np.loanGloss.empty()) {
+      out += np.loanGloss;
+      out += ja ? "(借用)" : " (borrowed)";
+    } else {
+      out += gloss(np.conceptId);
+    }
     if (np.number == SNumber::Plural) out += ja ? "(複数)" : " (plural)";
     if (np.definiteness == SDefiniteness::Definite)
       out += ja ? "(定)" : " (definite)";
@@ -720,6 +993,7 @@ Dict buildGlossDict(const StateView& s, bool japanese) {
       t.known = true;
       t.isFunction = true;
       t.question = true;
+      t.chunkFinalOnly = true;
       d.add("か", t);
     }
   } else {
@@ -816,6 +1090,8 @@ std::vector<Tok> tokenize(const std::string& input, const Dict& d,
         if (!unknown.empty()) {
           Tok u;
           u.text = unknown;
+          u.loanForm = loanFormFor(unknown);
+          u.loanGloss = unknown;
           out.push_back(std::move(u));
           unknown.clear();
         }
@@ -830,6 +1106,8 @@ std::vector<Tok> tokenize(const std::string& input, const Dict& d,
     if (!unknown.empty()) {
       Tok u;
       u.text = unknown;
+      u.loanForm = loanFormFor(unknown);
+      u.loanGloss = unknown;
       out.push_back(std::move(u));
     }
   }
@@ -885,6 +1163,8 @@ std::vector<Tok> tokenizeEnglish(const std::string& input, const Dict& d,
 
     Tok u;
     u.text = w;
+    u.loanForm = loanFormFor(w);
+    u.loanGloss = w;
     out.push_back(std::move(u));
   }
   return out;
@@ -970,7 +1250,7 @@ int knownContentCount(const std::vector<Tok>& toks) {
 // assigned by the source language's word order.
 SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
                           bool sawQuestion, std::vector<std::string>& warnings,
-                          bool japanese) {
+                          bool japanese, bool unsegmentedScript) {
   SemanticClause clause;
   bool haveVerb = false;
   bool pendingRoleKnown = false;
@@ -983,11 +1263,34 @@ SemanticClause foldClause(const std::vector<Tok>& toks, WordOrder order,
   };
   std::vector<Pending> nps;
 
-  for (const Tok& t : toks) {
+  for (std::size_t ti = 0; ti < toks.size(); ++ti) {
+    const Tok& t = toks[ti];
     if (!t.known) {
-      if (!t.text.empty())
+      // Without word boundaries, an unknown run could be any part of
+      // speech, so a loan needs nominal evidence: a following case particle
+      // or plural marker. Guessing "noun" would silently reshape the clause.
+      const bool nominalEvidence =
+          !unsegmentedScript ||
+          (ti + 1 < toks.size() && toks[ti + 1].attachesLeft);
+      if (!t.loanForm.empty() && nominalEvidence) {
+        // Borrowed noun: gets a role and evolves like any word (see
+        // nativizeLoan). The realizer explains what happened.
+        Pending p;
+        p.np.conceptId = 0;
+        p.np.loanForm = t.loanForm;
+        p.np.loanGloss = t.loanGloss;
+        p.np.definiteness = pendingDef;
+        pendingDef = SDefiniteness::Unspecified;
+        if (pendingRoleKnown) {
+          p.np.role = pendingRole;
+          p.roleKnown = true;
+          pendingRoleKnown = false;
+        }
+        nps.push_back(std::move(p));
+      } else if (!t.text.empty()) {
         warnings.push_back((japanese ? "未知の語: " : "unrecognized word: ") +
                            t.text);
+      }
       continue;
     }
     if (t.question) clause.type = SentenceType::Question;
@@ -1124,13 +1427,39 @@ TranslationResult TranslationEngine::analyze(LanguageStateId source,
                          : "parsed against the language's glosses"));
 
   SemanticClause clause =
-      foldClause(toks, s.grammar->wordOrder, sawQuestion, r.warnings,
-                 ja);
+      foldClause(toks, s.grammar->wordOrder, sawQuestion, r.warnings, ja,
+                 japaneseGlosses && !useForms);
 
   if (clause.predicate == 0) {
     r.error = ja ? "述語となる動詞が見つかりませんでした"
                  : "no verb was found, so there is no predicate to translate";
+    std::string unknowns;
+    for (const std::string& w : r.warnings) {
+      const std::string jaPrefix = "未知の語: ";
+      const std::string enPrefix = "unrecognized word: ";
+      std::string word;
+      if (w.rfind(jaPrefix, 0) == 0) word = w.substr(jaPrefix.size());
+      else if (w.rfind(enPrefix, 0) == 0) word = w.substr(enPrefix.size());
+      if (word.empty()) continue;
+      if (!unknowns.empty()) unknowns += ja ? "、" : ", ";
+      unknowns += word;
+    }
+    if (!unknowns.empty()) {
+      r.error += ja ? "（未知の語: " + unknowns +
+                          " — 動詞は借用できないため、語彙にある動詞で言い換えてください）"
+                    : " (unknown words: " + unknowns +
+                          " — verbs cannot be borrowed; rephrase with a verb "
+                          "from the vocabulary)";
+    }
     return r;
+  }
+
+  for (const SemanticNP& np : clause.arguments) {
+    if (np.conceptId == 0 && !np.loanForm.empty()) {
+      r.warnings.push_back(loanWarning(
+          np.loanGloss.empty() ? formToString(np.loanForm) : np.loanGloss,
+          ja));
+    }
   }
 
   r.semantics = clause;
@@ -1192,7 +1521,52 @@ TranslationResult TranslationEngine::realize(const SemanticClause& clause,
   };
 
   auto realizeNoun = [&](const SemanticNP& np) {
-    const std::string stem = t.text(np.conceptId);
+    std::string stem;
+    std::string glossBase;
+    bool loan = false;
+    if (np.conceptId == 0 && np.loanForm.empty()) {
+      if (!np.loanGloss.empty()) {
+        r.warnings.push_back(
+            ja ? "「" + np.loanGloss +
+                     "」の発音（IPA）を解釈できなかったため、訳に含められませんでした"
+               : "\"" + np.loanGloss + "\" could not be included: its "
+                     "pronunciation could not be interpreted");
+      }
+      return;
+    }
+    if (np.conceptId == 0 && !np.loanForm.empty()) {
+      // Out-of-inventory word: borrow it and run the recorded sound-change
+      // history over it — a fresh, deterministic simulation of just this
+      // word that leaves the project untouched.
+      loan = true;
+      glossBase = np.loanGloss.empty() ? formToString(np.loanForm)
+                                       : np.loanGloss;
+      std::vector<LoanStep> chain =
+          nativizeLoan(*t.result, np.loanForm, 0.5f, target);
+      const PhonemicForm& finalForm =
+          chain.empty() ? np.loanForm : chain.back().result;
+      stem = formToString(finalForm);
+
+      std::string trace = formToString(np.loanForm);
+      for (const LoanStep& step : chain) {
+        trace += " -> " + formToString(step.result) + " (";
+        trace += ja ? "第" + std::to_string(step.gen) + "世代"
+                    : "gen " + std::to_string(step.gen);
+        trace += ")";
+      }
+      addStep(r, "loan",
+              ja ? "「" + glossBase + "」は語彙にないため借用語として" +
+                       std::to_string(chain.size()) +
+                       "件の音変化を適用: " + trace
+                 : "\"" + glossBase + "\" is not in the vocabulary; " +
+                       "borrowed and run through " +
+                       std::to_string(chain.size()) +
+                       " recorded sound changes: " + trace);
+      r.warnings.push_back(loanWarning(glossBase, ja));
+    } else {
+      stem = t.text(np.conceptId);
+      glossBase = conceptGloss(np.conceptId);
+    }
     if (stem.empty()) {
       r.warnings.push_back(
           ja ? "概念 " + conceptGloss(np.conceptId) + " はこの世代の語彙にありません"
@@ -1201,10 +1575,17 @@ TranslationResult TranslationEngine::realize(const SemanticClause& clause,
       return;
     }
     if (!lexicalTrace.empty()) lexicalTrace += ", ";
-    lexicalTrace += conceptGloss(np.conceptId) + " -> " + stem;
+    lexicalTrace += glossBase + " -> " + stem;
+
+    // Pronouns are inherently definite: no natural language puts an article
+    // on "I", so definiteness on a pronoun is silently absorbed.
+    const LexicalEntry* lex = loan ? nullptr : t.entry(np.conceptId);
+    const bool pronoun = lex && lex->wordClass == WordClass::Pronoun;
 
     // Article: only if the grammar has one at this generation.
-    if (np.definiteness == SDefiniteness::Definite) {
+    if (pronoun) {
+      // nothing to mark
+    } else if (np.definiteness == SDefiniteness::Definite) {
       if (hasDefinite(g)) {
         std::string art = articleText(t, true);
         if (!art.empty()) pieces.push_back({art, "DEF"});
@@ -1227,7 +1608,7 @@ TranslationResult TranslationEngine::realize(const SemanticClause& clause,
     }
 
     std::string word = stem;
-    std::string gloss = conceptGloss(np.conceptId);
+    std::string gloss = glossBase;
 
     if (np.number == SNumber::Plural) {
       std::string pl = markerText(t, lang::concepts::kPluralMarker);
@@ -1245,8 +1626,7 @@ TranslationResult TranslationEngine::realize(const SemanticClause& clause,
 
     const GCase c = caseFor(np.role);
     if (g.caseSystem.hasCase(c)) {
-      const LexicalEntry* e = t.entry(np.conceptId);
-      const Paradigm* p = t.paradigm(e ? e->declensionClass : 0);
+      const Paradigm* p = t.paradigm(lex ? lex->declensionClass : 0);
       std::string ending =
           p ? formToString(p->endings[static_cast<std::size_t>(c)]) : "";
       if (!ending.empty()) {

@@ -58,8 +58,34 @@ words wins:
   the PRD's "the engine understands its own languages": the realizer run in
   reverse.
 
-Unmatched words become warnings, not failures, and lower the confidence
-score.
+### Loanwords: out-of-vocabulary input
+
+A word the language does not have is **never replaced by a nearby concept**.
+Instead it is *borrowed*: the word is read as IPA (kana input is
+transliterated — バナナ → `banana`), attached to the clause as a loan node,
+and then **evolved through the same recorded sound-change history** as the
+rest of the vocabulary — a fresh, deterministic simulation of just that word
+that leaves the project untouched:
+
+```
+私がバナナを食べる → (北日本語, gen 800)
+loan: banana -> bãnãna (gen 47) -> bãnə̃nə (gen 51) -> bãnə̃n (gen 132)
+output: dʒadʒ bãnə̃n tʃabəɾ
+```
+
+Each rule's S-curve diffusion decides *when* it reaches the loan (frequency
+0.5 stand-in), rules whose ceiling is below that never apply (irregular
+residue), and a rule stops at its branch's split — a loan never shows a
+change the lineage's own vocabulary never received. The borrowing is
+disclosed in the warnings and in a `loan` trace stage.
+
+Borrowing is deliberately conservative about word class. In a script written
+without spaces, an unknown run needs *nominal evidence* — a following case
+particle or plural marker — before it is borrowed; otherwise it could be a
+verb, and guessing "noun" would silently reshape the clause. A sentence whose
+**verb** is unknown fails with the word named (`私がパンをかじる` →
+「未知の語: かじる — 動詞は借用できないため…」), because a predicate cannot be
+invented. Unusable words lower the confidence score.
 
 ### Realization (graph → text)
 
@@ -103,26 +129,46 @@ The app has an **AIなし / Claudeで意味解析** switch. Default is AIなし:
 everything above is local, deterministic and offline.
 
 With AI on, Claude (`claude-opus-5`, raw HTTPS to `POST /v1/messages`) does
-exactly two jobs — and per the PRD's hybrid boundary, **never generates
-target-language text**:
+exactly one job — and per the PRD's hybrid boundary, **never generates
+target-language text**: it parses any input sentence into the
+`SemanticClause` JSON above, constrained by a JSON schema whose concept ids
+are the simulation's actual inventory. Its faithfulness rules are strict:
 
-1. **Semantic analysis of arbitrary sentences.** The local analyzer only
-   knows the bundled vocabulary and morphology tables. Claude parses any
-   input sentence into the `SemanticClause` JSON above, constrained by a JSON
-   schema whose concept ids are the simulation's actual inventory — it cannot
-   invent vocabulary. The C++ engine then realizes the clause exactly as in
-   the local path.
-2. **Pronunciation planning for speech.** Anthropic's API has no
-   text-to-speech endpoint, so audio is a two-step split: Claude chooses the
-   voice locale that best fits the evolved phoneme inventory, substitutes
-   segments no synthesizer can articulate, and sets rate/pitch; macOS
-   `AVSpeechSynthesizer` renders the waveform from IPA (via the phonetic
-   transcription attribute). With AI off, a deterministic IPA-normalization
-   table makes the same decisions, so the speak button always works.
+- an out-of-inventory noun becomes a **loanword** (`concept: 0` + gloss +
+  IPA) which the engine borrows and evolves — never a "close enough" concept.
+  Stress marks and syllable dots are stripped before parsing, and a
+  pronunciation the engine still cannot read keeps its gloss so the omission
+  is reported rather than silently dropped;
+- anything else it cannot map goes into an `unmapped` list that the UI shows
+  as warnings;
+- inferred participants and unrepresentable nuance are declared in `notes`.
 
-The API key is entered in the settings sheet and stored only in the login
-keychain. If the AI path fails for any reason (no key, network, refusal),
-the app falls back to the local analyzer and says so.
+The C++ engine then realizes the clause exactly as in the local path.
+
+### Speech
+
+The point of speech here is *pronunciation fidelity*: the output is IPA for a
+language that does not exist, so the synthesizer must consume the
+pronunciation itself, not spelling. Three backends, tried in order:
+
+1. **Azure Speech** (recommended) — SSML `<phoneme alphabet="ipa">` per
+   word: the neural voice is literally driven by the engine's IPA, so the
+   evolved sounds are reproduced faithfully *and* naturally. Voice locale is
+   chosen from the phoneme inventory (taps/ɯ → ja-JP, nasal vowels → fr-FR,
+   …).
+2. **OpenAI `gpt-4o-mini-tts`** — natural, but text+instructions only (no
+   phoneme input exists in that API), so the pronunciation is an
+   approximation.
+3. **macOS `AVSpeechSynthesizer`** — offline fallback; also IPA-driven (via
+   the phonetic-transcription attribute) but with system-voice quality.
+
+Audio is cached per result and exportable (MP3 for the neural backends, CAF
+locally). The speak button always works offline; AIなし mode never touches
+the network.
+
+Both API keys are entered in the settings sheet and stored only in the login
+keychain. If any AI call fails (no key, network, refusal), the app falls
+back to the local path and says so.
 
 ## Determinism
 

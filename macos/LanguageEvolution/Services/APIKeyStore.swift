@@ -1,41 +1,48 @@
 import Foundation
 import Security
 
-/// Stores the Claude API key in the login keychain.
+/// Stores API keys in the login keychain.
 ///
-/// The key never touches UserDefaults, a plist, or the log: everything the AI
-/// features need is read from here on demand, and translation works without a
-/// key at all (see `TranslationService`).
+/// Keys never touch UserDefaults, a plist, or the log: everything the AI
+/// features need is read from here on demand, and translation works without
+/// any key at all (see `TranslatorModel`).
 enum APIKeyStore {
-    private static let service = "com.languageevolution.claude"
-    private static let account = "anthropic-api-key"
+    /// The services the app can hold a key for.
+    enum Key: String, CaseIterable {
+        case claude = "anthropic-api-key"       // semantic analysis
+        case openai = "openai-api-key"          // speech (text + instructions)
+        case azureKey = "azure-speech-key"      // speech (true IPA input)
+        case azureRegion = "azure-speech-region"
+    }
 
-    static func load() -> String? {
+    private static let service = "com.languageevolution.claude"
+
+    static func load(_ key: Key = .claude) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: key.rawValue,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
               let data = item as? Data,
-              let key = String(data: data, encoding: .utf8),
-              !key.isEmpty
+              let value = String(data: data, encoding: .utf8),
+              !value.isEmpty
         else { return nil }
-        return key
+        return value
     }
 
     @discardableResult
-    static func save(_ key: String) -> Bool {
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return remove() }
+    static func save(_ value: String, for key: Key = .claude) -> Bool {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return remove(key) }
 
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: key.rawValue,
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: Data(trimmed.utf8)
@@ -51,15 +58,15 @@ enum APIKeyStore {
     }
 
     @discardableResult
-    static func remove() -> Bool {
+    static func remove(_ key: Key = .claude) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: key.rawValue,
         ]
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
-    static var hasKey: Bool { load() != nil }
+    static func hasKey(_ key: Key = .claude) -> Bool { load(key) != nil }
 }

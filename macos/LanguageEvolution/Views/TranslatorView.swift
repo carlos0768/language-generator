@@ -144,7 +144,7 @@ private struct TranslatorBody: View {
                         Image(systemName: "key")
                     }
                     .buttonStyle(.borderless)
-                    .help("Claude APIキーを設定")
+                    .help("APIキーを設定（Claude: 意味解析 / OpenAI: 音声）")
 
                     Spacer()
 
@@ -184,7 +184,7 @@ private struct TranslatorBody: View {
                 }
 
                 HStack(spacing: 12) {
-                    SpeakButton(speech: model.speech, disabled: model.isPlanning) {
+                    SpeakButton(speech: model.speech, disabled: model.isSynthesizing) {
                         Task {
                             await model.speak(languageName: targetLanguageName,
                                               inventory: targetInventory)
@@ -197,9 +197,9 @@ private struct TranslatorBody: View {
                         Label("音声を書き出す…", systemImage: "square.and.arrow.down")
                     }
 
-                    if model.isPlanning {
+                    if model.isSynthesizing {
                         ProgressView().controlSize(.small)
-                        Text("Claudeが発音を検討中…")
+                        Text("音声を生成中…")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -212,8 +212,8 @@ private struct TranslatorBody: View {
                         .foregroundStyle(.secondary)
                 }
 
-                if let plan = model.plan {
-                    Text("音声: \(plan.voiceLanguage) — \(plan.notes)")
+                if let caption = model.voiceCaption {
+                    Text(caption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -290,9 +290,13 @@ private struct TranslatorBody: View {
     private func exportAudio() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType.audio]
-        panel.nameFieldStringValue = "translation.caf"
+        panel.nameFieldStringValue = model.exportFilename
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { await model.exportAudio(to: url) }
+        Task {
+            await model.exportAudio(to: url,
+                                    languageName: targetLanguageName,
+                                    inventory: targetInventory)
+        }
     }
 }
 
