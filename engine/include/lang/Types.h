@@ -28,12 +28,20 @@ enum class DescLang : std::uint8_t { English = 0, Japanese = 1 };
 // lexemes that evolve phonologically like any word: the translator realizes
 // tense/number/negation/questions with their CURRENT historical forms.
 namespace concepts {
+// Grammatical markers occupy 90..99; everything from 100 up is ordinary
+// conversational vocabulary (see CoreVocabulary.h).
+inline constexpr MeaningId kFirstMarker = 90;
+inline constexpr MeaningId kLastMarker = 99;
 inline constexpr MeaningId kPastMarker = 90;
 inline constexpr MeaningId kPluralMarker = 91;
 inline constexpr MeaningId kNegationMarker = 92;
 inline constexpr MeaningId kQuestionMarker = 93;
 inline constexpr MeaningId kDefiniteArticle = 96;   // languages born with one
 inline constexpr MeaningId kIndefiniteArticle = 97;
+
+inline constexpr bool isMarker(MeaningId m) {
+  return m >= kFirstMarker && m <= kLastMarker;
+}
 }  // namespace concepts
 
 // A word is a sequence of phoneme ids.

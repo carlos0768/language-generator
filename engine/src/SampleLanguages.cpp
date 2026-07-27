@@ -1,5 +1,8 @@
 #include "lang/SampleLanguages.h"
 
+#include "lang/CoreVocabulary.h"
+#include "lang/Translation.h"
+
 #include <stdexcept>
 
 #include "lang/Phonemes.h"
@@ -25,6 +28,24 @@ void addWord(Language& l, MeaningId id, const char* gloss, const char* form,
   e.declensionClass = decl;
   e.gender = gender;
   l.lexicon.add(std::move(e));
+}
+
+// Adds the generated conversational vocabulary. Japanese forms come from the
+// kana reading, English forms from the CMUdict-derived IPA, so both sides are
+// real pronunciations rather than hand transcriptions.
+void addCoreVocabulary(Language& l, bool japanese) {
+  for (const ConceptRow& c : coreVocabulary()) {
+    const std::string text = japanese ? kanaToIpa(c.jaKana) : c.enIpa;
+    auto form = parseForm(text);
+    if (!form || form->empty()) continue;  // unpronounceable: skip, never guess
+    LexicalEntry e;
+    e.meaning = c.id;
+    e.gloss = japanese ? c.ja : c.en;
+    e.form = *form;
+    e.wordClass = c.wordClass;
+    e.frequency = c.frequency;
+    l.lexicon.add(std::move(e));
+  }
 }
 
 }  // namespace
@@ -86,6 +107,8 @@ Language buildJapanese() {
           0.99f);
   addWord(l, concepts::kQuestionMarker, "Q", "ka", WordClass::Particle,
           0.99f);
+
+  addCoreVocabulary(l, /*japanese=*/true);
 
   Grammar& g = l.grammar;
   g.wordOrder = WordOrder::SOV;
@@ -176,6 +199,8 @@ Language buildEnglish() {
           0.99f);
   addWord(l, concepts::kIndefiniteArticle, "a", "ə", WordClass::Determiner,
           0.99f);
+
+  addCoreVocabulary(l, /*japanese=*/false);
 
   Grammar& g = l.grammar;
   g.wordOrder = WordOrder::SVO;

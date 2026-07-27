@@ -14,6 +14,8 @@ struct SemanticClause: Codable, Equatable {
         var concept: UInt32     // 0 = loanword (gloss + ipa filled in)
         var number: String      // singular | plural
         var definiteness: String  // unspecified | definite | indefinite
+        /// Adjectives describing this phrase, as concept ids ("cold water").
+        var modifiers: [UInt32]
         /// Loanword fields (concept == 0): the original word and its IPA.
         /// The engine borrows the word and runs the recorded sound-change
         /// history over it. Empty for normal concepts.
@@ -94,8 +96,10 @@ struct SemanticParser {
           the agent is the doer even in a passive sentence.
         - `tense` is the time of the event; `type` is the speech act.
         - Nuances the representation cannot hold (desire "〜たい", politeness, \
-          aspect, modifiers) go in `notes` as one short Japanese sentence — \
-          do not bend the graph to approximate them.
+          aspect, adverbs) go in `notes` as one short Japanese sentence — do \
+          not bend the graph to approximate them.
+        - Adjectives go in the argument's `modifiers` list as concept ids, \
+          not as separate arguments. Use an empty list when there are none.
         - At most one argument per role.
 
         Concept inventory:
@@ -125,7 +129,7 @@ struct SemanticParser {
                         "type": "object",
                         "additionalProperties": false,
                         "required": ["role", "concept", "number", "definiteness",
-                                     "gloss", "ipa"],
+                                     "modifiers", "gloss", "ipa"],
                         "properties": [
                             "role": [
                                 "type": "string",
@@ -143,6 +147,11 @@ struct SemanticParser {
                             "definiteness": [
                                 "type": "string",
                                 "enum": ["unspecified", "definite", "indefinite"],
+                            ],
+                            "modifiers": [
+                                "type": "array",
+                                "items": ["type": "integer", "enum": conceptIds],
+                                "description": "Adjective concept ids describing this phrase.",
                             ],
                             "gloss": [
                                 "type": "string",

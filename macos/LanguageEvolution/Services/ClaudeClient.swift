@@ -57,10 +57,18 @@ struct ClaudeClient {
         maxTokens: Int = 2048,
         as type: T.Type = T.self
     ) async throws -> T {
+        // The concept inventory runs to thousands of lines and is identical
+        // for every sentence translated from the same language state, so the
+        // system prompt is cached rather than re-billed per request.
+        let systemBlocks: [[String: Any]] = [[
+            "type": "text",
+            "text": system,
+            "cache_control": ["type": "ephemeral"],
+        ]]
         let body: [String: Any] = [
             "model": Self.model,
             "max_tokens": maxTokens,
-            "system": system,
+            "system": systemBlocks,
             "output_config": [
                 "format": ["type": "json_schema", "schema": schema],
                 "effort": "medium",

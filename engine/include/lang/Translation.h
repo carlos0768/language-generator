@@ -39,6 +39,11 @@ struct SemanticNP {
   SNumber number = SNumber::Singular;
   SDefiniteness definiteness = SDefiniteness::Unspecified;
 
+  // Adjectives attached to this phrase ("cold water"), as concept ids. The
+  // graph keeps them on the noun, so each language places them by its own
+  // rules rather than by the source language's word order.
+  std::vector<MeaningId> modifiers;
+
   // A word outside the concept inventory (conceptId == 0): it is borrowed
   // into the source language and run through the recorded sound-change
   // history, so even "banana" reaches the target generation in a historically

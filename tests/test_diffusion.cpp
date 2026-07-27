@@ -48,8 +48,10 @@ TEST_CASE("lexical diffusion spreads word by word, not all at once") {
   EvolutionEngine engine;
   SimulationResult result = engine.simulate(source, cfg);
 
-  // Group sound-change derivation steps by rule; a rule that affected >= 3
-  // words must not have applied to all of them in the same generation.
+  // Group sound-change derivation steps by rule. A rule that reaches a
+  // substantial part of the lexicon must not have hit all of it in one step.
+  // (A rule matching only a handful of words legitimately can: their S-curve
+  // thresholds are adjacent, so one generation covers them all.)
   std::map<RuleId, std::set<Generation>> gensByRule;
   std::map<RuleId, int> wordsByRule;
   for (const DerivationTimeline& tl : result.nodes[0].wordTimelines) {
@@ -61,9 +63,10 @@ TEST_CASE("lexical diffusion spreads word by word, not all at once") {
   }
   bool sawSpread = false;
   for (const auto& [rule, gens] : gensByRule) {
-    if (wordsByRule[rule] >= 3) {
-      CHECK(gens.size() >= 2);  // spread over at least two generations
-      if (gens.size() >= 2) sawSpread = true;
+    if (wordsByRule[rule] >= 20) {
+      // Broad rules climb the S-curve over many generations, not one.
+      CHECK(gens.size() >= 5);
+      if (gens.size() >= 5) sawSpread = true;
     }
   }
   CHECK(sawSpread);  // the run must contain at least one diffusing rule
