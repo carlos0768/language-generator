@@ -1,0 +1,331 @@
+<title>EnglishStudy ユーザー成長レポート</title>
+<style>
+  .viz-root{
+    color-scheme:light;
+    --surface-1:#fcfcfb; --plane:#f9f9f7;
+    --text-primary:#0b0b0b; --text-secondary:#52514e; --muted:#898781;
+    --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a;
+    --fill-1:rgba(42,120,214,0.14);
+    --good:#006300;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:where(:not([data-theme="light"])) .viz-root{
+      color-scheme:dark;
+      --surface-1:#1a1a19; --plane:#0d0d0d;
+      --text-primary:#ffffff; --text-secondary:#c3c2b7; --muted:#898781;
+      --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+      --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
+      --fill-1:rgba(57,135,229,0.18);
+      --good:#0ca30c;
+    }
+  }
+  :root[data-theme="dark"] .viz-root{
+    color-scheme:dark;
+    --surface-1:#1a1a19; --plane:#0d0d0d;
+    --text-primary:#ffffff; --text-secondary:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
+    --fill-1:rgba(57,135,229,0.18);
+    --good:#0ca30c;
+  }
+
+  .viz-root{
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--plane); color:var(--text-primary);
+    padding:32px 20px 64px; min-height:100vh;
+  }
+  .wrap{max-width:960px;margin:0 auto}
+  header.rep{margin-bottom:28px}
+  h1{font-size:26px;line-height:1.25;font-weight:650;margin:0 0 6px}
+  .sub{color:var(--text-secondary);font-size:14px;line-height:1.6;margin:0}
+
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:24px 0 32px}
+  .tile{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+  .tile .label{font-size:12px;color:var(--muted);letter-spacing:.02em;margin-bottom:8px}
+  .tile .val{font-size:30px;font-weight:640;line-height:1.05}
+  .tile .note{font-size:12px;color:var(--text-secondary);margin-top:6px}
+  .up{color:var(--good);font-weight:600}
+
+  section.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:20px 20px 12px;margin-bottom:20px}
+  h2{font-size:15px;font-weight:620;margin:0 0 2px}
+  .cap{font-size:12.5px;color:var(--text-secondary);margin:0 0 14px;line-height:1.55}
+  .chart{position:relative;width:100%}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  .gl{stroke:var(--grid);stroke-width:1}
+  .bl{stroke:var(--axis);stroke-width:1}
+  .tick{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+  .dlabel{fill:var(--text-primary);font-size:12px;font-weight:600}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);margin:0 0 10px}
+  .legend i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:-1px}
+
+  .tip{position:absolute;pointer-events:none;opacity:0;transition:opacity .1s;
+    background:var(--surface-1);border:1px solid var(--border);border-radius:8px;
+    padding:8px 10px;font-size:12px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.14);
+    white-space:nowrap;z-index:5;color:var(--text-primary)}
+  .tip b{font-variant-numeric:tabular-nums}
+  .tip .k{color:var(--text-secondary)}
+
+  details.tbl{margin-top:4px;border-top:1px solid var(--border);padding-top:10px}
+  details.tbl summary{cursor:pointer;font-size:12.5px;color:var(--text-secondary);padding:4px 0}
+  table{border-collapse:collapse;width:100%;font-size:12px;margin-top:8px}
+  th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .scroll{overflow-x:auto}
+  footer.rep{color:var(--muted);font-size:12px;line-height:1.7;margin-top:28px}
+  @media (max-width:520px){ h1{font-size:22px} .tile .val{font-size:25px} }
+</style>
+
+<div class="viz-root">
+<div class="wrap">
+
+<header class="rep">
+  <h1>ユーザーはどれくらい伸びたか</h1>
+  <p class="sub">EnglishStudy の本番 DB（Supabase / <code>ryoyvpayoacgeqgoehgk</code>）より集計。
+     対象期間 2026-01-23（最初の登録）〜 2026-08-02。</p>
+</header>
+
+<div class="tiles" id="tiles"></div>
+
+<section class="card">
+  <h2>累計登録ユーザー数</h2>
+  <p class="cap">日次の累計。サービス開始から <b id="capdays"></b> 日で <b>119人</b>。3〜4月に停滞したあと、6月末から再加速している。</p>
+  <div class="chart"><svg id="c1" viewBox="0 0 880 300" role="img" aria-label="累計登録ユーザー数の推移"></svg><div class="tip" id="t1"></div></div>
+</section>
+
+<section class="card">
+  <h2>新規登録数（週次）</h2>
+  <p class="cap">週ごとの新規ユーザー。初週のローンチ分を除くと、直近5週が最も厚い。</p>
+  <div class="chart"><svg id="c2" viewBox="0 0 880 260" role="img" aria-label="週次の新規登録数"></svg><div class="tip" id="t2"></div></div>
+</section>
+
+<section class="card">
+  <h2>週次アクティブユーザー（WAU）</h2>
+  <p class="cap">その週に学習記録が1件以上あったユニークユーザー数。登録数だけでなく「使われている量」も伸びているかの確認。</p>
+  <div class="chart"><svg id="c3" viewBox="0 0 880 260" role="img" aria-label="週次アクティブユーザー数"></svg><div class="tip" id="t3"></div></div>
+</section>
+
+<section class="card">
+  <h2>週次の解答数</h2>
+  <p class="cap">クイズ解答数の合計。4月の機能投入以降に立ち上がり、伸びの中心は登録数より利用量にある。</p>
+  <div class="chart"><svg id="c4" viewBox="0 0 880 260" role="img" aria-label="週次のクイズ解答数"></svg><div class="tip" id="t4"></div></div>
+  <details class="tbl"><summary>数値を表で見る</summary>
+    <div class="scroll"><table id="wtbl"></table></div>
+  </details>
+</section>
+
+<footer class="rep">
+  出典: <code>auth.users</code>（登録）, <code>user_activity_logs</code>（アクティブ・解答数）。
+  週は月曜始まり。最終週（2026-07-27〜08-02）まで実データ。
+</footer>
+
+</div>
+</div>
+
+<script>
+(function(){
+  // ---- data (from Supabase, 2026-08-02 snapshot) ----
+  var DAY0 = new Date(Date.UTC(2026,0,23));
+  var cum = [1,1,2,7,9,15,16,21,21,21,23,24,25,26,27,29,30,30,30,30,30,30,30,30,30,30,30,30,30,30,
+             30,31,34,34,34,34,34,34,34,34,34,36,36,36,36,36,36,36,36,36,36,36,36,36,36,36,36,37,37,37,
+             37,37,37,37,37,37,37,37,37,37,37,40,45,45,45,45,46,46,48,48,48,49,50,50,50,50,50,50,51,51,
+             51,51,51,51,51,51,52,52,52,53,53,54,54,54,54,54,55,56,56,57,61,61,63,63,63,63,63,65,65,65,
+             65,65,65,66,66,66,66,66,69,69,69,69,71,72,72,72,72,72,72,72,74,74,74,74,75,76,76,76,76,76,
+             77,77,78,78,79,83,83,86,87,87,87,91,94,94,94,99,101,102,102,102,103,103,105,107,107,107,107,107,107,110,
+             110,110,112,117,118,118,118,119,119,119,119,119];
+
+  // week start (Mon), new users, cumulative, WAU, quizzes, correct
+  var W = [
+    ["2026-01-19",2,2,0,0,0],   ["2026-01-26",19,21,0,0,0],  ["2026-02-02",9,30,13,1,0],
+    ["2026-02-09",0,30,10,0,0], ["2026-02-16",0,30,7,0,0],   ["2026-02-23",4,34,13,0,0],
+    ["2026-03-02",2,36,14,0,0], ["2026-03-09",0,36,5,0,0],   ["2026-03-16",1,37,6,0,0],
+    ["2026-03-23",0,37,3,0,0],  ["2026-03-30",8,45,13,9,7],  ["2026-04-06",3,48,16,473,385],
+    ["2026-04-13",2,50,14,90,80],["2026-04-20",1,51,10,144,105],["2026-04-27",2,53,13,310,268],
+    ["2026-05-04",3,56,15,702,585],["2026-05-11",7,63,25,5924,5222],["2026-05-18",2,65,23,1772,1358],
+    ["2026-05-25",4,69,20,4062,3479],["2026-06-01",3,72,16,3793,3273],["2026-06-08",2,74,13,3806,3131],
+    ["2026-06-15",2,76,17,4225,3431],["2026-06-22",7,83,21,6393,5051],["2026-06-29",11,94,37,9952,7548],
+    ["2026-07-06",9,103,39,8337,6250],["2026-07-13",4,107,35,4693,3615],["2026-07-20",11,118,33,3640,2427],
+    ["2026-07-27",1,119,25,5172,3784]
+  ];
+  var MAU = [["2026-02",24],["2026-03",17],["2026-04",29],["2026-05",38],["2026-06",41],["2026-07",73]];
+
+  var sum = function(a){ return a.reduce(function(x,y){return x+y;},0); };
+  var totalQ = sum(W.map(function(r){return r[4];}));
+  var totalC = sum(W.map(function(r){return r[5];}));
+  var days = cum.length;
+
+  function dstr(d){ return (d.getUTCMonth()+1)+"/"+d.getUTCDate(); }
+  function dayAt(i){ var d=new Date(DAY0.getTime()); d.setUTCDate(d.getUTCDate()+i); return d; }
+  function wlabel(s){ var p=s.split("-"); return (+p[1])+"/"+(+p[2]); }
+  function fmt(n){ return n.toLocaleString("en-US"); }
+
+  // ---- stat tiles ----
+  var last30 = cum[days-1] - cum[days-31];
+  var junJul = MAU[5][1], feb = MAU[0][1];
+  document.getElementById("capdays").textContent = days;
+  document.getElementById("tiles").innerHTML = [
+    ['累計登録ユーザー','119','2026-01-23 の公開から'],
+    ['直近30日の新規','+'+last30+'','7/3 → 8/2。全体の <span class="up">'+Math.round(last30/119*100)+'%</span> が直近1か月'],
+    ['月間アクティブ (7月)',fmt(junJul),'2月の '+feb+'人から <span class="up">'+(junJul/feb).toFixed(1)+'倍</span>'],
+    ['累計解答数',fmt(totalQ),'正答率 '+Math.round(totalC/totalQ*100)+'%（'+fmt(totalC)+'問）']
+  ].map(function(t){
+    return '<div class="tile"><div class="label">'+t[0]+'</div><div class="val">'+t[1]+'</div><div class="note">'+t[2]+'</div></div>';
+  }).join("");
+
+  // ---- chart helpers ----
+  var NS="http://www.w3.org/2000/svg";
+  function el(n,a){ var e=document.createElementNS(NS,n); for(var k in a) e.setAttribute(k,a[k]); return e; }
+  // smallest "nice" axis max that is a clean multiple of 4, so all 4 gridline
+  // labels land on round numbers instead of 6.25 / 12.5 / 18.75
+  var STEPS=[1,1.2,1.5,2,2.5,3,4,5,6,8];
+  function niceMax(peak){
+    var need=peak*1.08/4;
+    var e=Math.pow(10,Math.floor(Math.log(need)/Math.LN10));
+    for(var k=0;k<STEPS.length;k++){ if(STEPS[k]*e>=need) return STEPS[k]*e*4; }
+    return 10*e*4;
+  }
+  function yAxis(svg,W_,H,m,max,fmtT){
+    var n=4;
+    for(var i=0;i<=n;i++){
+      var v=max*i/n, y=m.t+(H-m.t-m.b)*(1-i/n);
+      svg.appendChild(el("line",{x1:m.l,x2:W_-m.r,y1:y,y2:y,class:i?"gl":"bl"}));
+      var tx=el("text",{x:m.l-8,y:y+4,class:"tick","text-anchor":"end"});
+      tx.textContent=fmtT?fmtT(v):Math.round(v); svg.appendChild(tx);
+    }
+  }
+  function tipOn(box,tip,x,y,html){
+    tip.innerHTML=html; tip.style.opacity=1;
+    var bw=box.clientWidth||880, sc=bw/880;
+    var px=x*sc, py=y*sc;
+    tip.style.left="0px"; tip.style.top="0px";
+    var tw=tip.offsetWidth, th=tip.offsetHeight;
+    tip.style.left=Math.max(2,Math.min(bw-tw-2,px-tw/2))+"px";
+    tip.style.top=Math.max(2,py-th-12)+"px";
+  }
+
+  // ---- chart 1: cumulative (area + line, daily) ----
+  (function(){
+    var svg=document.getElementById("c1"), tip=document.getElementById("t1"), box=svg.parentNode;
+    var W_=880,H=300,m={t:14,r:16,b:34,l:44};
+    var max=niceMax(cum[days-1]);
+    var X=function(i){ return m.l+(W_-m.l-m.r)*i/(days-1); };
+    var Y=function(v){ return m.t+(H-m.t-m.b)*(1-v/max); };
+    yAxis(svg,W_,H,m,max);
+
+    var dA="M"+X(0)+","+Y(0), dL="M"+X(0)+","+Y(cum[0]);
+    for(var i=0;i<days;i++){ dA+="L"+X(i)+","+Y(cum[i]); dL+="L"+X(i)+","+Y(cum[i]); }
+    dA+="L"+X(days-1)+","+Y(0)+"Z";
+    svg.appendChild(el("path",{d:dA,fill:"var(--fill-1)"}));
+    svg.appendChild(el("path",{d:dL,fill:"none",stroke:"var(--series-1)","stroke-width":2,
+      "stroke-linejoin":"round","stroke-linecap":"round"}));
+
+    // month ticks
+    for(var i=0;i<days;i++){
+      var d=dayAt(i);
+      if(d.getUTCDate()===1 || i===0){
+        var t=el("text",{x:X(i),y:H-m.b+18,class:"tick","text-anchor":"middle"});
+        t.textContent=(d.getUTCMonth()+1)+"月"; svg.appendChild(t);
+      }
+    }
+    // end direct label
+    var lb=el("text",{x:X(days-1)-4,y:Y(cum[days-1])-10,class:"dlabel","text-anchor":"end"});
+    lb.textContent="119人"; svg.appendChild(lb);
+    svg.appendChild(el("circle",{cx:X(days-1),cy:Y(cum[days-1]),r:4.5,fill:"var(--series-1)",
+      stroke:"var(--surface-1)","stroke-width":2}));
+
+    var cross=el("line",{class:"gl",y1:m.t,y2:H-m.b,opacity:0,stroke:"var(--axis)"});
+    var dot=el("circle",{r:5,fill:"var(--series-1)",stroke:"var(--surface-1)","stroke-width":2,opacity:0});
+    svg.appendChild(cross); svg.appendChild(dot);
+    svg.appendChild(el("rect",{x:m.l,y:m.t,width:W_-m.l-m.r,height:H-m.t-m.b,fill:"transparent"}));
+    svg.addEventListener("mousemove",function(e){
+      var r=svg.getBoundingClientRect(), rel=(e.clientX-r.left)/r.width*W_;
+      var i=Math.round((rel-m.l)/(W_-m.l-m.r)*(days-1));
+      if(i<0||i>=days){ return; }
+      cross.setAttribute("x1",X(i)); cross.setAttribute("x2",X(i)); cross.setAttribute("opacity",1);
+      dot.setAttribute("cx",X(i)); dot.setAttribute("cy",Y(cum[i])); dot.setAttribute("opacity",1);
+      tipOn(box,tip,X(i),Y(cum[i]),'<span class="k">'+dstr(dayAt(i))+'</span> &nbsp;累計 <b>'+cum[i]+'</b> 人');
+    });
+    svg.addEventListener("mouseleave",function(){
+      tip.style.opacity=0; cross.setAttribute("opacity",0); dot.setAttribute("opacity",0);
+    });
+  })();
+
+  // ---- generic weekly bar/line chart ----
+  function weekly(id,tid,key,color,unit,mode){
+    var svg=document.getElementById(id), tip=document.getElementById(tid), box=svg.parentNode;
+    var W_=880,H=260,m={t:16,r:16,b:34,l:52};
+    var vals=W.map(function(r){return r[key];});
+    var max=niceMax(Math.max.apply(null,vals));
+    var n=W.length, iw=(W_-m.l-m.r)/n;
+    var X=function(i){ return m.l+iw*(i+0.5); };
+    var Y=function(v){ return m.t+(H-m.t-m.b)*(1-v/max); };
+    yAxis(svg,W_,H,m,max,function(v){ return v>=1000? (v/1000)+"k" : Math.round(v); });
+
+    if(mode==="bar"){
+      var bw=Math.max(4,iw-4); // 2px surface gap each side
+      vals.forEach(function(v,i){
+        if(v<=0) return;
+        var h=(H-m.b)-Y(v), r=Math.min(4,h/2);
+        svg.appendChild(el("path",{
+          d:"M"+(X(i)-bw/2)+","+(H-m.b)+"V"+(Y(v)+r)+"a"+r+","+r+" 0 0 1 "+r+",-"+r+
+            "h"+(bw-2*r)+"a"+r+","+r+" 0 0 1 "+r+","+r+"V"+(H-m.b)+"Z", fill:color}));
+      });
+    } else {
+      var d="";
+      vals.forEach(function(v,i){ d+=(i?"L":"M")+X(i)+","+Y(v); });
+      svg.appendChild(el("path",{d:d,fill:"none",stroke:color,"stroke-width":2,
+        "stroke-linejoin":"round","stroke-linecap":"round"}));
+      vals.forEach(function(v,i){
+        svg.appendChild(el("circle",{cx:X(i),cy:Y(v),r:4,fill:color,
+          stroke:"var(--surface-1)","stroke-width":2}));
+      });
+    }
+    // peak direct label
+    var pk=vals.indexOf(Math.max.apply(null,vals));
+    var pl=el("text",{x:X(pk),y:Y(vals[pk])-11,class:"dlabel","text-anchor":"middle"});
+    pl.textContent=fmt(vals[pk])+unit; svg.appendChild(pl);
+    // last-point direct label (relief for low-contrast fills)
+    if(pk!==n-1){
+      var ll=el("text",{x:X(n-1),y:Y(vals[n-1])-11,class:"dlabel","text-anchor":"end"});
+      ll.textContent=fmt(vals[n-1])+unit; svg.appendChild(ll);
+    }
+    // x ticks: month starts
+    W.forEach(function(r,i){
+      var p=r[0].split("-");
+      if(i===0 || p[2]<="07"){
+        var t=el("text",{x:X(i),y:H-m.b+18,class:"tick","text-anchor":"middle"});
+        t.textContent=(+p[1])+"月"; svg.appendChild(t);
+      }
+    });
+
+    var hl=el("rect",{y:m.t,height:H-m.t-m.b,fill:"var(--text-primary)",opacity:0,rx:3});
+    svg.appendChild(hl);
+    svg.appendChild(el("rect",{x:m.l,y:m.t,width:W_-m.l-m.r,height:H-m.t-m.b,fill:"transparent"}));
+    svg.addEventListener("mousemove",function(e){
+      var r=svg.getBoundingClientRect(), rel=(e.clientX-r.left)/r.width*W_;
+      var i=Math.floor((rel-m.l)/iw);
+      if(i<0||i>=n) return;
+      hl.setAttribute("x",X(i)-iw/2); hl.setAttribute("width",iw); hl.setAttribute("opacity",0.06);
+      var row=W[i];
+      tipOn(box,tip,X(i),Y(vals[i]),
+        '<span class="k">'+wlabel(row[0])+' の週</span><br>'+
+        '新規 <b>'+row[1]+'</b>人 / 累計 <b>'+row[2]+'</b>人<br>'+
+        'WAU <b>'+row[3]+'</b>人 / 解答 <b>'+fmt(row[4])+'</b>問');
+    });
+    svg.addEventListener("mouseleave",function(){ tip.style.opacity=0; hl.setAttribute("opacity",0); });
+  }
+  weekly("c2","t2",1,"var(--series-1)","人","bar");
+  weekly("c3","t3",3,"var(--series-2)","人","line");
+  weekly("c4","t4",4,"var(--series-3)","問","bar");
+
+  // ---- table ----
+  var h="<thead><tr><th>週（月曜始まり）</th><th>新規</th><th>累計</th><th>WAU</th><th>解答数</th><th>正答率</th></tr></thead><tbody>";
+  W.forEach(function(r){
+    h+="<tr><td>"+r[0]+"</td><td>"+r[1]+"</td><td>"+r[2]+"</td><td>"+r[3]+"</td><td>"+fmt(r[4])+"</td><td>"+
+       (r[4]? Math.round(r[5]/r[4]*100)+"%":"—")+"</td></tr>";
+  });
+  h+="</tbody>";
+  document.getElementById("wtbl").innerHTML=h;
+})();
+</script>
