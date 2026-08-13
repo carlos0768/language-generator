@@ -3,6 +3,7 @@ import Foundation
 enum AzureError: LocalizedError {
     case http(status: Int, message: String)
     case emptyAudio
+    case invalidRegion(String)
 
     var errorDescription: String? {
         switch self {
@@ -10,6 +11,9 @@ enum AzureError: LocalizedError {
             return "Azure Speech エラー (HTTP \(status)): \(message)"
         case .emptyAudio:
             return "Azure Speech から音声が返りませんでした"
+        case let .invalidRegion(region):
+            return "Azure Speech のリージョン名が不正です: 「\(region)」"
+                + "（英小文字と数字のみ、例: japaneast）"
         }
     }
 }
@@ -25,8 +29,42 @@ struct AzureSpeech {
 
     static func fromKeychain(session: URLSession = .shared) -> AzureSpeech? {
         guard let key = APIKeyStore.load(.azureKey) else { return nil }
-        let region = APIKeyStore.load(.azureRegion) ?? "eastus"
+        let stored = (APIKeyStore.load(.azureRegion) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let region = stored.isEmpty ? "eastus" : stored
         return AzureSpeech(apiKey: key, region: region, session: session)
+    }
+
+    /// Azure region ids are lowercase alphanumeric — "japaneast", "eastus2".
+    ///
+    /// The region is free text typed by the user and it becomes the *host* of
+    /// the request that carries the subscription key, so it is validated
+    /// rather than interpolated: a value like `attacker.com/` would otherwise
+    /// produce `https://attacker.com/.tts.speech.microsoft.com/...` and hand
+    /// the key to a host of the attacker's choosing.
+    static func isValidRegion(_ region: String) -> Bool {
+        guard (1...32).contains(region.count) else { return false }
+        return region.unicodeScalars.allSatisfy { scalar in
+            ("a"..."z").contains(scalar) || ("0"..."9").contains(scalar)
+        }
+    }
+
+    /// The synthesis endpoint for this client's region. Throws instead of
+    /// force-unwrapping, so a malformed region is a surfaced error (and a
+    /// fallback to the next backend) rather than a crash.
+    private func endpointURL() throws -> URL {
+        guard Self.isValidRegion(region) else {
+            throw AzureError.invalidRegion(region)
+        }
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "\(region).tts.speech.microsoft.com"
+        components.path = "/cognitiveservices/v1"
+        guard let url = components.url else {
+            throw AzureError.invalidRegion(region)
+        }
+        return url
     }
 
     /// Neural voices whose phoneme sets best carry each inventory flavour.
@@ -55,12 +93,12 @@ struct AzureSpeech {
 
         let ssml = """
         <speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" \
-        xml:lang="\(voiceLocale)"><voice name="\(voice)">\
+        xml:lang="\(Self.escapeXML(voiceLocale))">\
+        <voice name="\(Self.escapeXML(voice))">\
         <prosody rate="-10%">\(words)</prosody></voice></speak>
         """
 
-        let url = URL(string:
-            "https://\(region).tts.speech.microsoft.com/cognitiveservices/v1")!
+        let url = try endpointURL()
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(apiKey, forHTTPHeaderField: "Ocp-Apim-Subscription-Key")
