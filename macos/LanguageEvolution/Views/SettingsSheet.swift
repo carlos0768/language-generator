@@ -100,10 +100,23 @@ struct SettingsSheet: View {
                 Spacer()
                 Button("閉じる") { dismiss() }
                 Button("保存") {
+                    // The region becomes the host of the request that carries
+                    // the Azure key, so a malformed one is rejected here rather
+                    // than stored and used.
+                    let region = azureRegion
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .lowercased()
+                    guard region.isEmpty || AzureSpeech.isValidRegion(region) else {
+                        status = "Azureのリージョン名が不正です"
+                            + "（英小文字と数字のみ、例: japaneast）。"
+                        return
+                    }
+                    azureRegion = region
+
                     let results = [
                         APIKeyStore.save(claudeKey, for: .claude),
                         APIKeyStore.save(azureKey, for: .azureKey),
-                        APIKeyStore.save(azureRegion, for: .azureRegion),
+                        APIKeyStore.save(region, for: .azureRegion),
                         APIKeyStore.save(openaiKey, for: .openai),
                     ]
                     status = results.allSatisfy { $0 }
